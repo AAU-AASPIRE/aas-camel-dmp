@@ -60,7 +60,7 @@ public final class DmpOpcUaMethodProducer extends DefaultProducer {
 	/** The Object and Method NodeIds, resolved once per session: a browse path is a TranslateBrowsePaths call. */
 	private synchronized NodeId[] target(OpcUaClient client) throws UaException {
 		if (resolvedFor != client) {
-			resolved = new NodeId[] { OpcUaBrowsePaths.resolve(client, endpoint.getNode()),
+			resolved = new NodeId[] { endpoint.node(client),          // its node, or its AID browse path (uav_componentOf)
 					OpcUaBrowsePaths.resolve(client, endpoint.getMethod()) };
 			resolvedFor = client;
 		}
