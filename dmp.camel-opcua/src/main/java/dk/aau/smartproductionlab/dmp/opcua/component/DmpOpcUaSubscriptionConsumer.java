@@ -166,8 +166,12 @@ final class DmpOpcUaSubscriptionConsumer extends DefaultConsumer {
 		if (current != null) deleteQuietly(current);
 	}
 
+	/**
+	 * Not waited for: on a session whose server went away the request lasts until its timeout, longer than the DMP
+	 * gives a bundle to stop, and nothing depends on its outcome.
+	 */
 	private static void deleteQuietly(OpcUaSubscription created) {
-		try { created.delete(); }
+		try { created.deleteAsync(); }
 		catch (Exception ignored) { /* the session may already be gone */ }
 	}
 }

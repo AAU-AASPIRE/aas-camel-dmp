@@ -234,6 +234,19 @@ class OpcUaSubscriptionSourcesTest {
 		}
 	}
 
+	/** The same for a subscription that was running when its server went away (the module's runtime ended). */
+	@Test
+	void aSubscriptionWhoseServerWentAwayIsRemovedWithinTheDrainTimeout() throws Exception {
+		var installed = runtime.installBundle("gone", compile(false, "function aimc_main(sources) return { Out = sources.Pressure } end"));
+		await().atMost(Duration.ofSeconds(8)).until(() -> writes.stream().anyMatch(body -> body.contains("41")));
+		server.shutdown().get(10, TimeUnit.SECONDS);
+		Thread.sleep(2_000);
+		long started = System.nanoTime();
+		runtime.removeBundle(installed);
+		long took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+		assertTrue(took < 4_000, "removal took " + took + " ms");
+	}
+
 	/**
 	 * The connector's user path, which opcua_authentication_sc (UserName) will feed from the DMP's credentials
 	 *: the user is bound, not written into the URI, and reaches the server with its password intact.
