@@ -209,6 +209,32 @@ class OpcUaSubscriptionSourcesTest {
 	}
 
 	/**
+	 * A server that accepts the connection and never answers (a module whose runtime hangs, or a port that moved):
+	 * each setup attempt waits for its timeout. Retiring the bundle meanwhile must not wait for the attempt, or the
+	 * route outlasts the drain timeout and the DMP can neither replace nor remove the mapping.
+	 */
+	@Test
+	void aSubscriptionToAServerThatDoesNotAnswerIsRemovedWithinTheDrainTimeout() throws Exception {
+		try (ServerSocket silent = new ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())) {
+			List<java.net.Socket> held = new CopyOnWriteArrayList<>();
+			Thread.ofVirtual().start(() -> {
+				try { while (true) held.add(silent.accept()); }
+				catch (java.io.IOException closed) { /* the test ended */ }
+			});
+			RoutePlan bundle = withOpcUaEndpoints(compile(false, "function aimc_main(sources) return { Out = sources.Pressure } end"),
+					true, false, opcua -> new OpcUaEndpoint(opcua.host(), silent.getLocalPort(), opcua.servicePath(),
+							opcua.node(), opcua.credentials(), opcua.options()));
+			var installed = runtime.installBundle("silent", bundle);
+			await().atMost(Duration.ofSeconds(8)).until(() -> !held.isEmpty());
+			long started = System.nanoTime();
+			runtime.removeBundle(installed);
+			long took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+			assertTrue(took < 4_000, "removal took " + took + " ms");
+			for (var socket : held) socket.close();
+		}
+	}
+
+	/**
 	 * The connector's user path, which opcua_authentication_sc (UserName) will feed from the DMP's credentials
 	 *: the user is bound, not written into the URI, and reaches the server with its password intact.
 	 */
