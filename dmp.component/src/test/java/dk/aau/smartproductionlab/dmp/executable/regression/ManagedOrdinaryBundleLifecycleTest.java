@@ -106,6 +106,63 @@ class ManagedOrdinaryBundleLifecycleTest {
 		} finally { runtime.stopComponent(); }
 	}
 
+	/** A source that delivers its first value while its route starts, as a broker sends a retained message. */
+	private static final class EarlyComponent extends org.apache.camel.support.DefaultComponent {
+		@Override protected org.apache.camel.Endpoint createEndpoint(String uri, String remaining, java.util.Map<String, Object> parameters) {
+			return new org.apache.camel.support.DefaultEndpoint(uri, this) {
+				@Override public org.apache.camel.Producer createProducer() { throw new UnsupportedOperationException(); }
+				@Override public org.apache.camel.Consumer createConsumer(org.apache.camel.Processor processor) {
+					return new org.apache.camel.support.DefaultConsumer(this, processor) {
+						@Override protected void doStart() throws Exception {
+							super.doStart();
+							if (remaining.equals("refused")) throw new IllegalStateException("injected start failure");
+							var exchange = createExchange(false);
+							exchange.getMessage().setBody(remaining);
+							getProcessor().process(exchange);
+							releaseExchange(exchange, false);
+						}
+					};
+				}
+			};
+		}
+	}
+
+	private static List<Object> earlyOutput(Runtime runtime) throws Exception {
+		var delivered = new java.util.concurrent.CopyOnWriteArrayList<Object>();
+		runtime.context().addComponent("early", new EarlyComponent());
+		runtime.context().addRoutes(new org.apache.camel.builder.RouteBuilder() {
+			@Override public void configure() {
+				from("direct:lifecycle-output").process(exchange -> delivered.add(exchange.getMessage().getBody()));
+			}
+		});
+		return delivered;
+	}
+
+	@Test
+	void aValueThatArrivesWhileTheMappingStartsIsEvaluatedOnceItIsActive() throws Exception {
+		Runtime runtime = new Runtime();
+		try {
+			runtime.startComponent();
+			List<Object> delivered = earlyOutput(runtime);
+			install(runtime, "early", new MappingRoute("early", List.of(source("in", "value", "early:IDLE")), null, List.of(sink()), null));
+			awaitDelivered(delivered, List.of("IDLE"));
+		} finally { runtime.stopComponent(); }
+	}
+
+	@Test
+	void aMappingThatDoesNotStartWritesNothingOfWhatArrivedMeanwhile() throws Exception {
+		Runtime runtime = new Runtime();
+		try {
+			runtime.startComponent();
+			List<Object> delivered = earlyOutput(runtime);
+			// Both sources have one SourceId, so the first value alone makes the mapping ready to evaluate.
+			assertThrows(IllegalStateException.class, () -> install(runtime, "early", new MappingRoute("early",
+					List.of(source("in", "value", "early:IDLE"), source("second", "value", "early:refused")), null, List.of(sink()), null)));
+			Thread.sleep(300);
+			assertEquals(List.of(), delivered);
+		} finally { runtime.stopComponent(); }
+	}
+
 	private static void awaitDelivered(List<Object> delivered, List<Object> expected) {
 		org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5))
 				.untilAsserted(() -> assertEquals(expected, delivered));
@@ -155,6 +212,8 @@ class ManagedOrdinaryBundleLifecycleTest {
 
 	private static final class StartupSource extends org.apache.camel.support.DefaultComponent {
 		Runnable onStart = () -> { };
+		/** Runs once the value is delivered, while the route still starts. */
+		Runnable delivered = () -> { };
 		boolean fail;
 		@Override protected org.apache.camel.Endpoint createEndpoint(String uri, String remaining,
 				java.util.Map<String, Object> parameters) {
@@ -174,6 +233,7 @@ class ManagedOrdinaryBundleLifecycleTest {
 							var retained = new org.apache.camel.support.DefaultExchange(getEndpoint().getCamelContext());
 							retained.getMessage().setBody(42);
 							getProcessor().process(retained);
+							delivered.run();
 						}
 					};
 				}
@@ -194,8 +254,15 @@ class ManagedOrdinaryBundleLifecycleTest {
 					from("direct:lifecycle-output").process(exchange -> outputCount.incrementAndGet());
 				}
 			});
+			var executedEarly = new java.util.concurrent.atomic.AtomicInteger();
+			source.delivered = () -> {
+				int before = outputCount.get();
+				try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+				executedEarly.addAndGet(outputCount.get() - before);
+			};
 			var old = install(runtime, "owner", flowing("old", "startup:input"));
-			assertEquals(0, outputCount.get(), "startup/retained delivery must not execute before activation");
+			org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).until(() -> outputCount.get() == 1);
+			assertEquals(0, executedEarly.get(), "startup/retained delivery must not execute before activation");
 			int baselineEndpoints = runtime.context().getEndpoints().size();
 			int baselineRoutes = runtime.context().getRoutesSize();
 			var candidate = runtime.stageBundle("owner", runtime.nextBundleGeneration("owner"), flowing("new", "startup:input"));
@@ -209,7 +276,10 @@ class ManagedOrdinaryBundleLifecycleTest {
 			assertEquals(Set.of("old", "old-source-in"), runtime.managedBundle("owner").routeIds());
 			assertEquals(baselineEndpoints, runtime.context().getEndpoints().size());
 			assertEquals(baselineRoutes, runtime.context().getRoutesSize());
-			assertEquals(0, outputCount.get());
+			org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).until(() -> outputCount.get() == 2);
+			Thread.sleep(200);
+			assertEquals(2, outputCount.get(), "one for the first bundle, one for the restored one, none for the failed candidate");
+			assertEquals(0, executedEarly.get());
 		} finally { runtime.stopComponent(); }
 	}
 

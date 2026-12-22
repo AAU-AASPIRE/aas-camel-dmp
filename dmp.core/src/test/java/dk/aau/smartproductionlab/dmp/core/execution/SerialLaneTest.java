@@ -43,6 +43,22 @@ class SerialLaneTest {
 	}
 
 	@Test
+	void aHeldLaneRunsItsItemsInOrderOnceItIsReleased() throws Exception {
+		List<Integer> seen = java.util.Collections.synchronizedList(new ArrayList<>());
+		SerialLane<Integer> lane = new SerialLane<>("held", workers, 10, seen::add, (older, newer) -> newer);
+		lane.hold();
+		lane.submit(1);
+		lane.submit(2);
+		assertTrue(lane.drain(Duration.ofSeconds(1)), "a drain does not wait for held items");
+		Thread.sleep(50);
+		assertEquals(List.of(), seen);
+		lane.release();
+		lane.submit(3);
+		assertTrue(lane.drain(Duration.ofSeconds(5)));
+		assertEquals(List.of(1, 2, 3), seen);
+	}
+
+	@Test
 	void aBlockedLaneLeavesTheWorkersToTheOthers() throws Exception {
 		CountDownLatch release = new CountDownLatch(1);
 		SerialLane<String> blocked = new SerialLane<>("blocked", workers, 10, item -> {
