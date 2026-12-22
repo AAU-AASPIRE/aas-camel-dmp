@@ -121,6 +121,36 @@ class RepositoryDiscoveryTest {
 	}
 
 	@Test
+	void anElementAddedBeforeAMappingRefersToItIsReadOnceOneDoes() throws Exception {
+		// The event of an element nothing refers to is no change, so what was read of its submodel stays as it was;
+		// a mapping published afterwards must not be resolved on that (a new skill: its log, then the AIMC).
+		try (var repository = fixture()) {
+			repository.withoutElementPaths();
+			var discovery = discovery(repository);
+			discovery.scan();
+			String temperature = ref(AID_ID, "interface_http", "InteractionMetadata", "properties", "Temperature");
+			String property = "{\"modelType\":\"Property\",\"idShort\":\"%s\",\"valueType\":\"xs:double\",\"value\":\"0\"}";
+			repository.put(submodel(DATA_ID, "urn:semantic:data", "[" + property.formatted("Speed") + "," + property.formatted("Torque") + "]"));
+			assertFalse(discovery.relevant(AasControlEvent.parse("{\"type\":\"SME_CREATED\",\"submodelId\":\"" + DATA_ID
+					+ "\",\"smElementPath\":\"Torque\",\"smElement\":" + property.formatted("Torque") + "}")), "nothing refers to it yet");
+			repository.put(aimc(AIMC_ID, temperature, refProperty(DATA_ID, "Torque")));
+			var added = discovery.refresh(Set.of(AIMC_ID)).mappings().values().iterator().next();
+			assertTrue(added.desired().desired().failures().isEmpty(), added.desired().desired().failures().toString());
+
+			repository.put(aimc(AIMC_ID, temperature, refProperty(DATA_ID, "Absent")));
+			repository.clearRequests();
+			var absent = discovery.refresh(Set.of(AIMC_ID)).mappings().values().iterator().next();
+			assertFalse(absent.desired().desired().failures().isEmpty(), "an element that is not there is still missing");
+			assertEquals(1, repository.requests().stream().filter(request -> request.equals(path(DATA_ID))).count(),
+					"confirmed by one read of the submodel");
+			repository.put(aimc(AIMC_ID, temperature, refProperty(DATA_ID, "Speed")));
+			repository.clearRequests();
+			discovery.refresh(Set.of(AIMC_ID));
+			assertEquals(0, repository.reads(DATA_ID), "what is there is not read again");
+		}
+	}
+
+	@Test
 	void aNewSubmodelThatCouldNotBeReadIsKeptAsAFailedAimcAndReadAgain() throws Exception {
 		try (var repository = fixture()) {
 			var discovery = discovery(repository);
