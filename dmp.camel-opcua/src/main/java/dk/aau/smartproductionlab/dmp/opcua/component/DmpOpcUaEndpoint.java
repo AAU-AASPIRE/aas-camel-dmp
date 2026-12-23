@@ -3,6 +3,7 @@
 package dk.aau.smartproductionlab.dmp.opcua.component;
 
 import org.apache.camel.Producer;
+import org.apache.camel.component.milo.client.MiloClientConnection;
 import org.apache.camel.component.milo.client.MiloClientConnectionManager;
 import org.apache.camel.component.milo.client.MiloClientEndpoint;
 import org.eclipse.milo.opcua.sdk.client.OpcUaClient;
@@ -22,6 +23,20 @@ public class DmpOpcUaEndpoint extends MiloClientEndpoint implements org.apache.c
 	DmpOpcUaEndpoint(String uri, DmpOpcUaComponent component, String endpointUri,
 			MiloClientConnectionManager connectionManager) {
 		super(uri, component, endpointUri, connectionManager);
+	}
+
+	/** How long a stopping route waits for the server to confirm the end of the session. */
+	private static final java.time.Duration RELEASE_WAIT = java.time.Duration.ofSeconds(2);
+
+	/**
+	 * Releases the shared connection; its last user disconnects it. A server that went away does not confirm that, and
+	 * the disconnect then lasts longer than the DMP gives a bundle to stop: after {@link #RELEASE_WAIT} it goes on alone.
+	 */
+	@Override
+	public void releaseConnection(MiloClientConnection connection) {
+		Thread release = Thread.ofVirtual().name("dmp-opcua-release").start(() -> super.releaseConnection(connection));
+		try { release.join(RELEASE_WAIT); }
+		catch (InterruptedException stopped) { Thread.currentThread().interrupt(); }
 	}
 
 	/** Each consumer has a subscription of its own, so mappings may observe the same node. */

@@ -247,6 +247,30 @@ class OpcUaSubscriptionSourcesTest {
 		assertTrue(took < 4_000, "removal took " + took + " ms");
 	}
 
+	/** The same when the port still accepts connections: the client's disconnect then waits for its reconnect. */
+	@Test
+	void aSubscriptionWhoseServerStoppedAnsweringIsRemovedWithinTheDrainTimeout() throws Exception {
+		var installed = runtime.installBundle("hung", compile(false, "function aimc_main(sources) return { Out = sources.Pressure } end"));
+		await().atMost(Duration.ofSeconds(8)).until(() -> writes.stream().anyMatch(body -> body.contains("41")));
+		server.shutdown().get(10, TimeUnit.SECONDS);
+		List<java.net.Socket> held = new CopyOnWriteArrayList<>();
+		try (ServerSocket silent = new ServerSocket()) {
+			silent.setReuseAddress(true);
+			silent.bind(new InetSocketAddress("127.0.0.1", devicePort));
+			Thread.ofVirtual().start(() -> {
+				try { while (true) held.add(silent.accept()); }
+				catch (java.io.IOException closed) { /* the test ended */ }
+			});
+			await().atMost(Duration.ofSeconds(20)).until(() -> !held.isEmpty());
+			long started = System.nanoTime();
+			runtime.removeBundle(installed);
+			long took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+			assertTrue(took < 4_000, "removal took " + took + " ms");
+		} finally {
+			for (var socket : held) socket.close();
+		}
+	}
+
 	/**
 	 * The connector's user path, which opcua_authentication_sc (UserName) will feed from the DMP's credentials
 	 *: the user is bound, not written into the URI, and reaches the server with its password intact.
