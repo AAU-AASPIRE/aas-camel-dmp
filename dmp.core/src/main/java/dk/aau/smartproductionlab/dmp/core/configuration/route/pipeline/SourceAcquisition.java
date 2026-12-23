@@ -123,11 +123,11 @@ public final class SourceAcquisition {
 		return cause == null ? "unknown" : String.valueOf(cause.getMessage());
 	}
 
-	/** An acquisition route starts with its bundle's ingress. */
+	/** An acquisition route starts with its bundle's ingress, and takes values from then on (FanIn holds the evaluations). */
 	private static void register(RouteBuilder routeBuilder, String routeId) {
 		if (routeBuilder instanceof DmpRouteBuilder managed) {
 			managed.registerRouteId(routeId);
-			managed.registerIngressRouteId(routeId);
+			managed.registerSourceRouteId(routeId);
 		}
 	}
 

@@ -82,7 +82,11 @@ public final class AasReferenceResolver {
 		boolean covers(String path) { return full != null || elements.keySet().stream().anyMatch(read -> within(path, read)); }
 	}
 
-	/** Reads, grouped per submodel and in parallel across submodels, everything the references need. */
+	/**
+	 * Reads, grouped per submodel and in parallel across submodels, everything the references need. What was read
+	 * before and lacks a referenced element is read again, once: an element added while nothing referred to it was
+	 * no change then, so the cache may be older than it.
+	 */
 	public void prefetch(Collection<Reference> references, Executor executor) {
 		Map<String, List<String>> paths = new LinkedHashMap<>();
 		for (Reference reference : references) {
@@ -94,7 +98,7 @@ public final class AasReferenceResolver {
 			if (operation >= 1) wanted.add(idShortPath(keys.subList(0, operation + 1)));
 		}
 		List<CompletableFuture<?>> loads = new ArrayList<>();
-		paths.forEach((id, wanted) -> loads.add(CompletableFuture.runAsync(() -> load(id, wanted), executor)));
+		paths.forEach((id, wanted) -> loads.add(CompletableFuture.runAsync(() -> current(id, wanted), executor)));
 		loads.forEach(CompletableFuture::join);
 	}
 
@@ -228,6 +232,17 @@ public final class AasReferenceResolver {
 	/** True when {@code path} is {@code ancestor} or lies below it. */
 	public static boolean within(String path, String ancestor) {
 		return path.equals(ancestor) || path.startsWith(ancestor + ".") || path.startsWith(ancestor + "[");
+	}
+
+	private void current(String id, Collection<String> wanted) {
+		synchronized (locks.computeIfAbsent(id, ignored -> new Object())) {
+			boolean cached = entries.containsKey(id);
+			Entry entry = load(id, wanted);
+			if (!cached || entry.failed() || entry.aid() != null
+					|| wanted.stream().allMatch(path -> cachedElement(id, path).isPresent())) return;
+			entries.remove(id);
+			load(id, wanted);
+		}
 	}
 
 	private Entry load(String id, Collection<String> wanted) {

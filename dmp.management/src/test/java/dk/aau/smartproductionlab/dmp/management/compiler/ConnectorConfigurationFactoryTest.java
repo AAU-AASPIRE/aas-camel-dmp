@@ -54,6 +54,7 @@ import org.eclipse.digitaltwin.aas4j.v3.model.SubmodelElement;
 import dk.aau.smartproductionlab.dmp.management.model.AasFixtures;
 import dk.aau.smartproductionlab.dmp.management.model.WireModel.Presence;
 import dk.aau.smartproductionlab.dmp.management.repository.AasReferenceResolver;
+import org.eclipse.digitaltwin.aas4j.v3.model.SubmodelElementCollection;
 import org.junit.jupiter.api.Test;
 
 class ConnectorConfigurationFactoryTest {
@@ -718,6 +719,33 @@ class ConnectorConfigurationFactoryTest {
 				new EndpointPlan("Out",outReference,out));
 		assertInstanceOf(AasElementSource.class,polled.endpoint(),"a positive PollingInterval reads the collection");
 		assertEquals(2000,polled.pollingIntervalMs());
+	}
+
+	/** What the Configurator adds to a coordinate it moves: where its earlier values are, no part of its value. */
+	@Test
+	void aSourceThatRecordsItsHistoryIsReadWithoutIt() {
+		java.util.function.BiFunction<String,SubmodelElementCollection,SubmodelElementCollection> meaning=(semantic,element) -> {
+			element.setSemanticId(AasFixtures.reference("GlobalReference",semantic));return element;
+		};
+		var name=new org.eclipse.digitaltwin.aas4j.v3.model.impl.DefaultMultiLanguageProperty.Builder().idShort("Name").build();
+		var record=AasFixtures.collection("Record",AasFixtures.property("Time","xs:dateTime",null),AasFixtures.property("X","xs:double",null));
+		var metadata=meaning.apply("https://admin-shell.io/idta/TimeSeries/Metadata/1/1",AasFixtures.collection("Metadata",name,record));
+		var segments=meaning.apply("https://admin-shell.io/idta/TimeSeries/Segments/1/1",
+				AasFixtures.collection("Segments",AasFixtures.collection("Live",property("State","InProgress"))));
+		var submodel=AasFixtures.submodel("urn:owner/submodels/Variables","Variables");
+		var reference=AasFixtures.reference("Submodel","urn:owner/submodels/Variables","SubmodelElementCollection","Service");
+		var out=new EndpointPlan("Out",AasFixtures.reference("Submodel","urn:owner/submodels/Variables","Property","Out"),
+				new DirectTarget(new AasReferenceResolver.ResolvedElement(submodel,property("Out",""))));
+		var runtime=new ConnectorConfigurationFactory.RuntimeSettings(URI.create("http://aas.example:8081"));
+		java.util.function.Function<SubmodelElementCollection,ConnectorConfigurationFactory.Result> compiled=element -> factory.create(
+				new Plan(List.of(mappingPlan("aas-element",0,new EndpointPlan("Service",reference,
+						new DirectTarget(new AasReferenceResolver.ResolvedElement(submodel,element))),out))),"route",runtime);
+		var moved=compiled.apply(AasFixtures.collection("Service",AasFixtures.property("X","xs:double","300"),metadata,segments));
+		assertTrue(moved.issues().isEmpty(),moved.issues().toString());
+		assertEquals(Map.of("type","object","properties",Map.of("X",Map.of("type","number"))),sources(moved).get(0).schema());
+		var unknown=compiled.apply(AasFixtures.collection("Service",AasFixtures.property("X","xs:double","300"),
+				AasFixtures.collection("Metadata",name)));
+		assertFalse(unknown.issues().isEmpty(),"known by its semanticId, not by its name");
 	}
 
 	@Test

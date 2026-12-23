@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import dk.aau.smartproductionlab.dmp.aas.operation.OperationPayloads;
 
@@ -13,9 +14,14 @@ import dk.aau.smartproductionlab.dmp.aas.operation.OperationPayloads;
  * The one form in which AAS elements reach Lua, whether polled, read for fan-in or
  * carried by a change event: a Property is its value typed by its
  * {@code valueType}, a collection an object keyed by idShort, a list an array, a ReferenceElement its reference
- * ({@code {type, keys}}, its ValueOnly form: a coordinate's {@code RelativeTo}).
+ * ({@code {type, keys}}, its ValueOnly form: a coordinate's {@code RelativeTo}). A collection that records its history (a coordinate
+ * the Configurator moved) is its present value: {@link #HISTORY} is left out.
  */
 public final class AasValues {
+	/** The semanticIds of the parts of the IDTA time series (02008) that tell where an element's earlier values are. */
+	public static final Set<String> HISTORY = Set.of("https://admin-shell.io/idta/TimeSeries/Metadata/1/1",
+			"https://admin-shell.io/idta/TimeSeries/Segments/1/1");
+
 	private AasValues() {
 	}
 
@@ -31,7 +37,7 @@ public final class AasValues {
 			Map<String, Object> values = new LinkedHashMap<>();
 			if (map.get("value") instanceof List<?> children)
 				for (Object child : children)
-					if (child instanceof Map<?, ?> childMap && childMap.get("idShort") != null)
+					if (child instanceof Map<?, ?> childMap && childMap.get("idShort") != null && !history(childMap))
 						values.put(String.valueOf(childMap.get("idShort")), elementValue(child));
 			return values;
 		}
@@ -45,5 +51,11 @@ public final class AasValues {
 		default:
 			return element;
 		}
+	}
+
+	private static boolean history(Map<?, ?> element) {
+		return element.get("semanticId") instanceof Map<?, ?> semantic && semantic.get("keys") instanceof List<?> keys
+				&& keys.stream().anyMatch(key -> key instanceof Map<?, ?> named && named.get("value") instanceof String id
+						&& HISTORY.contains(id));
 	}
 }

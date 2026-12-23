@@ -91,10 +91,22 @@ public final class FanIn implements ManagedRouteResource {
 		}
 	}
 
+	/**
+	 * Holds the evaluations until the bundle is active ({@link #activated}). A source may deliver while the bundle
+	 * still starts (a broker sends a retained message at once, an OPC UA server the first value) and does not send
+	 * that value again, so it is accepted; but a bundle that then fails to start must not have written anything.
+	 */
 	@Override
 	public void bind(org.apache.camel.CamelContext context) {
 		producer = context.createProducerTemplate();
-		lane(context);
+		lane(context).hold();
+	}
+
+	@Override
+	public void activated() {
+		SerialLane<Pending> current;
+		synchronized (this) { current = lane; }
+		if (current != null) current.release();
 	}
 
 	private synchronized SerialLane<Pending> lane(org.apache.camel.CamelContext context) {

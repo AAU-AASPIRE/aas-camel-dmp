@@ -30,6 +30,9 @@ import org.apache.camel.CamelContext;
 public interface ManagedRouteResource extends AutoCloseable {
 	void bind(CamelContext context) throws Exception;
 
+	/** The bundle is active: work held back since {@link #bind} may start. Returns without waiting for it. */
+	default void activated() { }
+
 	/** Drain accepted detached work while its downstream routes are still available. */
 	default void drain(java.time.Duration timeout) throws Exception { }
 

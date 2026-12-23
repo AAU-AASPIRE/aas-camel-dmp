@@ -33,6 +33,8 @@ public final class SerialLane<T> {
 	/** A run is handed to the workers or running. */
 	private boolean scheduled;
 	private boolean closed;
+	/** Items are queued but none is started ({@link #hold}). */
+	private boolean held;
 	private long merged;
 
 	public SerialLane(String name, Executor workers, int limit, Consumer<T> worker, BinaryOperator<T> merge) {
@@ -55,7 +57,20 @@ public final class SerialLane<T> {
 			} else {
 				queue.addLast(item);
 			}
-			if (scheduled) return;
+			if (scheduled || held) return;
+			scheduled = true;
+		}
+		dispatch();
+	}
+
+	/** Queues every later item without running it, until {@link #release}. */
+	public synchronized void hold() { held = true; }
+
+	/** Ends a {@link #hold}: the items queued meanwhile run, in order. */
+	public void release() {
+		synchronized (this) {
+			held = false;
+			if (closed || scheduled || queue.isEmpty()) return;
 			scheduled = true;
 		}
 		dispatch();
@@ -100,7 +115,7 @@ public final class SerialLane<T> {
 		}
 	}
 
-	/** Waits until every item submitted so far has run; false when {@code timeout} passed first. */
+	/** Waits until every item submitted so far has run, not for items on hold; false when {@code timeout} passed first. */
 	public synchronized boolean drain(Duration timeout) throws InterruptedException {
 		long deadline = System.nanoTime() + timeout.toNanos();
 		while (scheduled) {

@@ -233,6 +233,79 @@ class MappingReconciliationServiceTest {
 		}
 	}
 
+	/** Mapping {@code i} of one AIMC, known by its place in the list, serving {@code paths[i]} (null: not resolvable). */
+	private static RepositoryDiscovery.Scan listed(String... paths) {
+		var candidates = new RepositoryDiscovery.MappingCandidate[paths.length];
+		for (int i = 0; i < paths.length; i++) {
+			String identity = "mapping_" + i;
+			var key = new RepositoryDiscovery.MappingKey("urn:aimc", identity, i);
+			if (paths[i] != null) {
+				var route = operation("bundle-" + i, paths[i]);
+				var plan = new MappingPlan(identity, i, List.of(), List.of(), WireModel.Presence.absent(), WireModel.Presence.absent(),
+						WireModel.Presence.absent(), WireModel.Presence.absent(), WireModel.Presence.absent(), List.of());
+				candidates[i] = new RepositoryDiscovery.MappingCandidate(key, new DesiredBundle(new DesiredMapping(identity, i, plan, List.of(), Set.of()),
+						new CompiledBundle(identity, i, "bundle-" + i, "bundle-" + i, route, fingerprint(route)), List.of(), fingerprint(route)));
+				continue;
+			}
+			var failure = new AasRepositoryClient.Result<>(AasRepositoryClient.Status.INVALID_RESPONSE, null, 200, "missing");
+			candidates[i] = new RepositoryDiscovery.MappingCandidate(key, new DesiredBundle(
+					new DesiredMapping(identity, i, null, List.of(failure), Set.of()), null, List.of(), fingerprint(plan("none"))));
+		}
+		return scan(candidates);
+	}
+
+	private static void movesInOnePass(String[] before, String[] after) throws Exception {
+		Runtime runtime = new Runtime();
+		AtomicReference<RepositoryDiscovery.Scan> desired = new AtomicReference<>(listed(before));
+		var service = service(runtime, desired::get);
+		runtime.startComponent();
+		runtime.listen();
+		try {
+			assertEquals(before.length, service.reconcileNow().installedOrUpdated());
+			desired.set(listed(after));
+			var report = service.reconcileNow();
+			for (int i = 0; i < after.length; i++) {
+				String identity = "mapping_" + i;
+				var status = report.mappings().stream().filter(m -> m.key().mappingIdentity().equals(identity)).findFirst().orElseThrow();
+				assertEquals(after[i] == null ? MappingReconciliationService.State.BLOCKED : MappingReconciliationService.State.INSTALLED,
+						status.state(), identity + " " + status.category());
+			}
+			long served = java.util.Arrays.stream(after).filter(java.util.Objects::nonNull).count();
+			var again = service.reconcileNow();
+			assertEquals(served, again.unchanged(), "and stays so");
+			assertEquals(0, again.installedOrUpdated());
+		} finally { service.close(); runtime.stopComponent(); }
+	}
+
+	@Test
+	void operationsThatMoveInTheListTakeTheirPathsFromTheMappingsThatHadThem() throws Exception {
+		movesInOnePass(new String[] {"/a", "/b"}, new String[] {"/b", "/a"});
+		movesInOnePass(new String[] {"/a", "/b", "/c"}, new String[] {"/b", "/c"});
+		movesInOnePass(new String[] {"/a", "/b"}, new String[] {"/new", "/a", "/b"});
+	}
+
+	@Test
+	void aMappingThatDoesNotResolveGivesUpThePathAnotherOneServesNow() throws Exception {
+		movesInOnePass(new String[] {"/a", "/b"}, new String[] {null, "/a", "/b"});
+	}
+
+	@Test
+	void aMappingThatDoesNotResolveKeepsItsPathWhereNoOtherServesIt() throws Exception {
+		Runtime runtime = new Runtime();
+		AtomicReference<RepositoryDiscovery.Scan> desired = new AtomicReference<>(listed("/a", "/b"));
+		var service = service(runtime, desired::get);
+		runtime.startComponent();
+		runtime.listen();
+		try {
+			service.reconcileNow();
+			var kept = runtime.managedBundle("bundle-0");
+			desired.set(listed(null, "/b"));
+			service.reconcileNow();
+			assertSame(kept, runtime.managedBundle("bundle-0"));
+			assertTrue(kept.active());
+		} finally { service.close(); runtime.stopComponent(); }
+	}
+
 	@Test
 	void overflowRemainsBoundedAcrossRepeatedScansAndFreesCapacityAfterRemoval() {
 		Runtime runtime = new Runtime();
@@ -561,6 +634,18 @@ class MappingReconciliationServiceTest {
 		return new DesiredBundle(desired, null, List.of(), fingerprint);
 	}
 
+	/** The operation of {@link #restCandidate}, complete, so that it installs. */
+	private static OperationRoute operation(String bundleId, String restPath) {
+		var command = new OperationRoute.Command(new Sink("command", "command", Endpoint.of("mock:" + bundleId)),
+				List.of(new OperationRoute.Command.Member("command", null)), false, Map.of(), List.of(), Map.of(), List.of(), null, Map.of());
+		var caller = new OperationRoute.Caller(Map.of("Action", "$"), Map.of(), Map.of(), Map.of(), List.of("reply"), Map.of(), "reply");
+		var response = new dk.aau.smartproductionlab.dmp.core.plan.Response(Endpoint.of("mock:response-" + bundleId),
+				List.of(new dk.aau.smartproductionlab.dmp.core.plan.Response.ResponseSource("reply", null, null)),
+				List.of(new Sink("reply", "reply", Endpoint.of("mock:reply-" + bundleId))));
+		return new OperationRoute(bundleId, new OperationRoute.Identity(restPath, "Action", null, null),
+				Endpoint.of("mock:request-" + bundleId), List.of(), command, caller, response);
+	}
+
 	private static RepositoryDiscovery.MappingCandidate restCandidate(String aimc, String identity,
 			String bundleId, String restPath) {
 		var command = new OperationRoute.Command(new Sink("command", null, Endpoint.of("mock:" + bundleId)), List.of(),
@@ -613,6 +698,15 @@ class MappingReconciliationServiceTest {
 		boolean failReplacementWithoutSurvivor;
 		boolean failRemoval;
 		Runtime() { super(); }
+		void listen() throws Exception {
+			int port;
+			try (var socket = new java.net.ServerSocket(0)) { port = socket.getLocalPort(); }
+			camelContext.addRoutes(new org.apache.camel.builder.RouteBuilder() {
+				@Override public void configure() {
+					restConfiguration().component("jetty").host("127.0.0.1").port(port).inlineRoutes(false);
+				}
+			});
+		}
 		int routeCount() { return camelContext.getRoutesSize(); }
 		@Override public synchronized ManagedBundle replaceBundle(ManagedBundle previous, StagedBundle staged) {
 			if (failReplacementWithoutSurvivor) {

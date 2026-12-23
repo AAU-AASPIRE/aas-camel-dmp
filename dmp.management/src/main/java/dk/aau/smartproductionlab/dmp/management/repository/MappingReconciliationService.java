@@ -68,8 +68,9 @@ public final class MappingReconciliationService implements AutoCloseable {
 		public Report { mappings = List.copyOf(mappings); categories = List.copyOf(categories); }
 	}
 
+	/** {@code restPath}: the path its Operation serves, or null. */
 	private record Active(MappingKey key, String bundleId, ManagedBundle handle,
-			EffectiveFingerprint fingerprint, Set<String> dependencies) { }
+			EffectiveFingerprint fingerprint, Set<String> dependencies, String restPath) { }
 	private record MutableStatus(State state, String desired, String installed, long generation, String category,
 			String cause, List<Diagnostic> diagnostics) { }
 
@@ -280,6 +281,7 @@ public final class MappingReconciliationService implements AutoCloseable {
 					revisions.remove(key);
 				}
 			}
+			if (!handOver(scan, epoch, restConflicts.keySet(), timeSeriesConflicts.keySet())) categories.add("bundle-removal-failed");
 			overflowMappings = 0;
 			for (MappingCandidate candidate : scan.mappings().values()) {
 				Set<String> dependencies = new LinkedHashSet<>(dependencyIds(candidate));
@@ -341,7 +343,7 @@ public final class MappingReconciliationService implements AutoCloseable {
 				if (previous != null && previous.handle().active()
 						&& previous.fingerprint().sameEffectiveConfiguration(desiredFingerprint)) {
 					active.put(candidate.key(), new Active(candidate.key(), previous.bundleId(), previous.handle(),
-							desiredFingerprint, dependencyIds(candidate)));
+							desiredFingerprint, dependencyIds(candidate), restPath(candidate)));
 					mark(candidate.key(), State.INSTALLED, desiredFingerprint.exported(), desiredFingerprint.exported(),
 							previous.handle().generation(), "");
 					unchanged++;
@@ -364,7 +366,7 @@ public final class MappingReconciliationService implements AutoCloseable {
 					ManagedBundle installed = previous == null
 							? component.installBundle(staged) : component.replaceBundle(previous.handle(), staged);
 					active.put(candidate.key(), new Active(candidate.key(), bundleId, installed, desiredFingerprint,
-							dependencyIds(candidate)));
+							dependencyIds(candidate), restPath(candidate)));
 					revisions.merge(candidate.key(), 1L, Long::sum);
 					mark(candidate.key(), State.INSTALLED, desiredFingerprint.exported(), desiredFingerprint.exported(), generation, "");
 					changed++;
@@ -375,7 +377,8 @@ public final class MappingReconciliationService implements AutoCloseable {
 					if (surviving != null) {
 						active.put(candidate.key(), new Active(candidate.key(), surviving.bundleId(), surviving,
 								previous == null ? desiredFingerprint : previous.fingerprint(),
-								previous == null ? dependencyIds(candidate) : previous.dependencies()));
+								previous == null ? dependencyIds(candidate) : previous.dependencies(),
+								previous == null ? restPath(candidate) : previous.restPath()));
 					} else {
 						active.remove(candidate.key());
 						component.abandonUninstalledBundle(candidate.desired().bundle().bundleId());
@@ -428,6 +431,37 @@ public final class MappingReconciliationService implements AutoCloseable {
 		for (Active value : active.values()) mark(value.key(), State.STALE, null, value.fingerprint().exported(),
 				value.handle().generation(), category);
 		return report(false, false, 0, 0, 0, List.of(category));
+	}
+
+	/**
+	 * Retires the bundles whose REST path another mapping serves from now on, before any is installed. A mapping
+	 * without an idShort is known by its place in the list, so one inserted moves every Operation behind it to the
+	 * next mapping; replaced one by one, each would find its path held by the next, and two that swap never get
+	 * past that. A mapping that does not resolve gives up its path too, but keeps it where no other wants it.
+	 */
+	private boolean handOver(Scan scan, long epoch, Set<MappingKey> restConflicts, Set<MappingKey> timeSeriesConflicts) {
+		Map<String, MappingCandidate> serving = new LinkedHashMap<>();
+		for (MappingCandidate candidate : scan.mappings().values()) {
+			String path = restPath(candidate);
+			if (path != null && candidate.desired().valid() && !restConflicts.contains(candidate.key())
+					&& !timeSeriesConflicts.contains(candidate.key())
+					&& !superseded(epoch, candidate.key(), dependencyIds(candidate))) serving.put(path, candidate);
+		}
+		boolean retired = true;
+		for (Active holder : new ArrayList<>(active.values())) {
+			MappingCandidate next = holder.restPath() == null ? null : serving.get(holder.restPath());
+			if (next == null || next.key().equals(holder.key()) || !scan.mappings().containsKey(holder.key())
+					|| superseded(epoch, holder.key(), holder.dependencies())) continue;
+			if (retire(holder)) active.remove(holder.key());
+			else retired = false;
+		}
+		return retired;
+	}
+
+	/** The path the mapping's Operation is to serve, or null. */
+	private static String restPath(MappingCandidate candidate) {
+		return candidate.desired().bundle() != null && candidate.desired().bundle().route() instanceof OperationRoute operation
+				? operation.identity().restPath() : null;
 	}
 
 	private boolean retire(Active activeBundle) {

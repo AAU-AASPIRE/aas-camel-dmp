@@ -73,9 +73,12 @@ public class RawModelContractFixtureTest {
 		for (JsonObject fixture : cases()) {
 			String name = fixture.get("name").getAsString();
 			WireModel.Aimc aimc = WireProjection.aimc(submodel(fixture.get("aimc").getAsString()));
-			WireModel.Aid aid = WireProjection.aid(submodel(fixture.get("aid").getAsString()));
+			Submodel description = submodel(fixture.get("aid").getAsString());
+			// A line has no interface of its own; its mappings read its AAS only, and the DMP projects no AID for them.
+			boolean interfaces = description.getSubmodelElements() != null && !description.getSubmodelElements().isEmpty();
 			assertEquals(AIMC_SEMANTIC, aimc.submodel().getSemanticId().getKeys().get(0).getValue(), name);
-			assertEquals(AID_SEMANTIC, aid.submodel().getSemanticId().getKeys().get(0).getValue(), name);
+			assertEquals(AID_SEMANTIC, description.getSemanticId().getKeys().get(0).getValue(), name);
+			if (interfaces) WireProjection.aid(description);
 			JsonArray authored = json(fixture.get("expected").getAsString()).getAsJsonArray("authoredMappings");
 			assertEquals(authored.size(), aimc.mappings().size(), name);
 			for (int i = 0; i < authored.size(); i++) {

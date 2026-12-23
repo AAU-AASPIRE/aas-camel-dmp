@@ -50,6 +50,8 @@ final class DmpOpcUaSubscriptionConsumer extends DefaultConsumer {
 	/** After a failed setup, no new attempt before this time (System.nanoTime), doubling up to 30 s. */
 	private long retryAt;
 	private long backoffMs = WATCH_PERIOD_MS;
+	/** Set by doStop: a setup still in progress then deletes what it created instead of keeping it. */
+	private volatile boolean stopping;
 
 	DmpOpcUaSubscriptionConsumer(DmpOpcUaEndpoint endpoint, Processor processor) {
 		super(endpoint, processor);
@@ -59,6 +61,7 @@ final class DmpOpcUaSubscriptionConsumer extends DefaultConsumer {
 	@Override
 	protected void doStart() throws Exception {
 		super.doStart();
+		stopping = false;
 		connection = endpoint.createConnection();
 		watch = DmpExecutors.of(endpoint.getCamelContext()).every(Duration.ZERO, Duration.ofMillis(WATCH_PERIOD_MS),
 				this::ensureSubscription);
@@ -66,8 +69,10 @@ final class DmpOpcUaSubscriptionConsumer extends DefaultConsumer {
 
 	@Override
 	protected void doStop() throws Exception {
-		// A setup in progress ends first, so the subscription it creates is deleted below (bounded by the request timeout).
-		if (watch != null) watch.cancel(Duration.ofSeconds(35));
+		// A setup in progress is not waited for: against a server that does not answer it lasts until its request
+		// times out, longer than the DMP gives a bundle to stop. It sees stopping and deletes what it created.
+		synchronized (this) { stopping = true; }
+		if (watch != null) watch.cancel(Duration.ZERO);
 		watch = null;
 		deleteSubscription();
 		if (connection != null) endpoint.releaseConnection(connection);
@@ -112,17 +117,24 @@ final class DmpOpcUaSubscriptionConsumer extends DefaultConsumer {
 			item.setDiscardOldest(true);
 			created.addMonitoredItem(item);
 			created.synchronizeMonitoredItems();
-			subscription = created;
-			subscribedClient = client;
+			synchronized (this) {
+				if (stopping) {
+					deleteQuietly(created);
+					return;
+				}
+				subscription = created;
+				subscribedClient = client;
+			}
 			backoffMs = WATCH_PERIOD_MS;
 		} catch (Exception failure) {
+			if (stopping) {
+				if (created != null && created != subscription) deleteQuietly(created);
+				return;
+			}
 			LOGGER.warn("OPC UA subscription to {} is not established yet (next attempt in {} ms): {}",
 					endpoint.getBrowsePath() == null ? endpoint.getNode() : endpoint.getBrowsePath(), backoffMs, failure.getMessage());
 			// The subscription this attempt created lives on the shared session until deleted.
-			if (created != null && created != subscription) {
-				try { created.delete(); }
-				catch (Exception ignored) { /* the session may already be gone */ }
-			}
+			if (created != null && created != subscription) deleteQuietly(created);
 			deleteSubscription();
 			retryAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(backoffMs);
 			backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
@@ -145,11 +157,21 @@ final class DmpOpcUaSubscriptionConsumer extends DefaultConsumer {
 	}
 
 	private void deleteSubscription() {
-		OpcUaSubscription current = subscription;
-		subscription = null;
-		subscribedClient = null;
-		if (current == null) return;
-		try { current.delete(); }
+		OpcUaSubscription current;
+		synchronized (this) {
+			current = subscription;
+			subscription = null;
+			subscribedClient = null;
+		}
+		if (current != null) deleteQuietly(current);
+	}
+
+	/**
+	 * Not waited for: on a session whose server went away the request lasts until its timeout, longer than the DMP
+	 * gives a bundle to stop, and nothing depends on its outcome.
+	 */
+	private static void deleteQuietly(OpcUaSubscription created) {
+		try { created.deleteAsync(); }
 		catch (Exception ignored) { /* the session may already be gone */ }
 	}
 }

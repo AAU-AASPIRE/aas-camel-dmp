@@ -201,6 +201,25 @@ class OpcUaStructuresTest {
 	}
 
 	@Test
+	void aMethodTheAidNamesByBrowsePathsHasItsSignatureReadAndIsCalled() throws Exception {
+		// What the DMP compiles from an AID action: the Method's href and its Object's uav_componentOf, both browse paths.
+		String endpoint = url + "?browsePath=RAW(/0:Objects/1:Machine)&method=RAW(/0:Objects/1:Machine/1:Slow)";
+		camel.addRoutes(new RouteBuilder() {
+			@Override public void configure() {
+				from("direct:call").to(endpoint);
+			}
+		});
+		camel.start();
+		var signature = new CamelOpcUaMethodMetadataProvider().read(camel, endpoint);
+		assertEquals(List.of("Done"), signature.outputs().stream().map(OpcUaMethodMetadataProvider.Argument::name).toList());
+		CallMethodResult result = camel.createProducerTemplate().requestBodyAndHeader("direct:call", new Variant[0],
+				dk.aau.smartproductionlab.dmp.opcua.component.DmpOpcUaMethodProducer.CALL_TIMEOUT_HEADER, 5_000L,
+				CallMethodResult.class);
+		assertTrue(result.getStatusCode().isGood(), result.getStatusCode().toString());
+		assertEquals("done", result.getOutputArguments()[0].getValue());
+	}
+
+	@Test
 	void aMethodCallWaitsItsOwnTimeoutNotTheClientsRequestTimeout() throws Exception {
 		camel.addRoutes(new RouteBuilder() {
 			@Override public void configure() {
@@ -439,6 +458,7 @@ class OpcUaStructuresTest {
 			UaObjectNode machine = UaObjectNode.build(getNodeContext(), builder -> builder.setNodeId(new NodeId(1, "Machine"))
 					.setBrowseName(new QualifiedName(1, "Machine")).setDisplayName(LocalizedText.english("Machine"))
 					.setTypeDefinition(NodeIds.BaseObjectType).buildAndAdd());
+			machine.addReference(new Reference(machine.getNodeId(), NodeIds.Organizes, NodeIds.ObjectsFolder.expanded(), false));
 			UaMethodNode scale = UaMethodNode.builder(getNodeContext()).setNodeId(new NodeId(1, "Scale"))
 					.setBrowseName(new QualifiedName(1, "Scale")).setDisplayName(LocalizedText.english("Scale"))
 					.setExecutable(true).setUserExecutable(true).buildAndAdd();

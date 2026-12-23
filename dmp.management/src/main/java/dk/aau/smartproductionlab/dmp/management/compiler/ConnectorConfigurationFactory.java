@@ -26,6 +26,7 @@ import dk.aau.smartproductionlab.dmp.core.plan.RoutePlan;
 import dk.aau.smartproductionlab.dmp.core.plan.Sink;
 import dk.aau.smartproductionlab.dmp.core.plan.Source;
 import dk.aau.smartproductionlab.dmp.core.security.Credentials;
+import dk.aau.smartproductionlab.dmp.aas.AasValues;
 import dk.aau.smartproductionlab.dmp.aas.configuration.AasElementSink;
 import dk.aau.smartproductionlab.dmp.aas.configuration.AasElementSource;
 import dk.aau.smartproductionlab.dmp.aas.configuration.AasEventSource;
@@ -1416,6 +1417,7 @@ public final class ConnectorConfigurationFactory {
 		case "SubmodelElementCollection": {
 			Map<String,Object> properties=new LinkedHashMap<>();
 			for(SubmodelElement child:Aas.children(element)) {
+				if(AasValues.HISTORY.stream().anyMatch(semantic->Aas.hasSemantic(child,semantic)))continue;
 				if(child.getIdShort()==null) {
 					issue(issues,mapping,path,"AAS collection child has no authored idShort");return Map.of();
 				}

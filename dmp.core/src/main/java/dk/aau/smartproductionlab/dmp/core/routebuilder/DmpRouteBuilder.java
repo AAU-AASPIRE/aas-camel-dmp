@@ -51,7 +51,10 @@ public class DmpRouteBuilder extends RouteBuilder {
 	private final Set<String> routeInventory = new LinkedHashSet<>();
 	private final Set<String> ingressInventory = new LinkedHashSet<>();
 	private final Set<String> endpointInventory = new LinkedHashSet<>();
-	private volatile boolean ingressEnabled;
+	/** The ingress routes that acquire a source's values: they accept them while the bundle still starts. */
+	private final Set<String> sourceInventory = new LinkedHashSet<>();
+	private enum Ingress { STARTING, OPEN, CLOSED }
+	private volatile Ingress ingress = Ingress.STARTING;
 	private final List<RestReservation> restInventory = new ArrayList<>();
 	private final Set<ManagedRouteResource> managedResources = Collections.newSetFromMap(new IdentityHashMap<>());
 	private List<RouteDefinition> preparedRouteDefinitions;
@@ -100,8 +103,10 @@ public class DmpRouteBuilder extends RouteBuilder {
 			registerEndpointUri(definition.getInput().getEndpointUri());
 			collectEndpoints(definition);
 			if (ingressInventory.contains(definition.getRouteId())) {
+				boolean source = sourceInventory.contains(definition.getRouteId());
 				definition.getOutputs().add(0, new org.apache.camel.model.ProcessDefinition(exchange -> {
-					if (!ingressEnabled) {
+					Ingress state = ingress;
+					if (state == Ingress.CLOSED || state == Ingress.STARTING && !source) {
 						exchange.getMessage().setHeader(org.apache.camel.Exchange.HTTP_RESPONSE_CODE, 503);
 						exchange.getMessage().setBody("DMP mapping temporarily unavailable");
 						exchange.setRouteStop(true);
@@ -148,8 +153,20 @@ public class DmpRouteBuilder extends RouteBuilder {
 	public List<RestReservation> getRestInventory() { return List.copyOf(restInventory); }
 	public Set<String> getIngressInventory() { return Set.copyOf(ingressInventory); }
 	public Set<String> getEndpointInventory() { return Set.copyOf(endpointInventory); }
-	public void setIngressEnabled(boolean enabled) { ingressEnabled = enabled; }
+	/**
+	 * Opens the ingress of an active bundle, or closes it for good. Until it is opened, a caller is told that the
+	 * mapping is unavailable, and a source's value is kept: the caller can ask again, the source does not send it again.
+	 */
+	public void setIngressEnabled(boolean enabled) {
+		ingress = enabled ? Ingress.OPEN : Ingress.CLOSED;
+		if (enabled) managedResources.forEach(ManagedRouteResource::activated);
+	}
 	public void registerIngressRouteId(String routeId) { ingressInventory.add(routeId); }
+	/** An ingress route that acquires a source's values. */
+	public void registerSourceRouteId(String routeId) {
+		registerIngressRouteId(routeId);
+		sourceInventory.add(routeId);
+	}
 	public void registerEndpointUri(String uri) {
 		if (uri != null && !uri.isBlank()) endpointInventory.add(uri);
 	}
