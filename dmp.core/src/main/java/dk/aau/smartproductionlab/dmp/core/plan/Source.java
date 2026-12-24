@@ -16,8 +16,8 @@ import java.util.Objects;
  * @param evaluation        whether its new value evaluates the mapping
  * @param valuePath         a JSON Pointer selecting its value in the endpoint's payload, or {@code null}
  * @param schema            its value's JSON schema (from the AID or the AAS element), or {@code null}
- * @param initialRead       an observed {@code Cached} source's affordance read once, so it has a value before its
- *                          first update; {@code null} when it is not read
+ * @param initialRead       an observed source's affordance read once, so it has a value before its first update (and
+ *                          evaluates the mapping with it where it triggers); {@code null} when it is not read
  */
 public record Source(String id, String sourceId, Endpoint endpoint, Delivery delivery, long pollingIntervalMs,
 		Evaluation evaluation, String valuePath, Map<String, Object> schema, Endpoint initialRead) {

@@ -199,8 +199,8 @@ public final class FanIn implements ManagedRouteResource {
 				return;
 			}
 			if (exchange.getProperty(ARRIVED_PROPERTY) == null) exchange.setProperty(ARRIVED_PROPERTY, System.nanoTime());
-			SourceCache.Snapshot accepted = seed ? cache.seed(sourceId, value) : cache.accept(sourceId, value,
-					evaluationByEndpoint.get(dataSourceId) == Evaluation.ON_CHANGE);
+			boolean compare = evaluationByEndpoint.get(dataSourceId) == Evaluation.ON_CHANGE;
+			SourceCache.Snapshot accepted = seed ? cache.seed(sourceId, value, compare) : cache.accept(sourceId, value, compare);
 			// An update that arrived before the initial read is newer than it.
 			if (accepted == null) return;
 			exchange.setProperty(ACCEPTED_SNAPSHOT_PROPERTY, accepted.values());
@@ -570,8 +570,8 @@ public final class FanIn implements ManagedRouteResource {
 		}
 
 		/** Caches {@code value} only when the source has none yet; null when it kept the one it had. */
-		synchronized Snapshot seed(String sourceId, Object value) {
-			return latest.containsKey(sourceId) ? null : accept(sourceId, value, false);
+		synchronized Snapshot seed(String sourceId, Object value, boolean compare) {
+			return latest.containsKey(sourceId) ? null : accept(sourceId, value, compare);
 		}
 
 		synchronized Snapshot snapshot() { return snapshot(false); }

@@ -37,6 +37,7 @@ import dk.aau.smartproductionlab.dmp.http.configuration.HttpObservation;
 import dk.aau.smartproductionlab.dmp.http.configuration.HttpPoll;
 import dk.aau.smartproductionlab.dmp.http.configuration.HttpWrite;
 import dk.aau.smartproductionlab.dmp.snmp.configuration.SnmpEndpoint;
+import dk.aau.smartproductionlab.dmp.influxdb2.InfluxSettings;
 import dk.aau.smartproductionlab.dmp.lua.configuration.LuaScript;
 import dk.aau.smartproductionlab.dmp.mqtt.configuration.MqttPublication;
 import dk.aau.smartproductionlab.dmp.mqtt.configuration.MqttSubscription;
@@ -47,6 +48,8 @@ import dk.aau.smartproductionlab.dmp.management.compiler.MappingPlanCompiler.Dir
 import dk.aau.smartproductionlab.dmp.management.compiler.MappingPlanCompiler.EndpointPlan;
 import dk.aau.smartproductionlab.dmp.management.compiler.MappingPlanCompiler.MappingPlan;
 import dk.aau.smartproductionlab.dmp.management.compiler.MappingPlanCompiler.Plan;
+import dk.aau.smartproductionlab.dmp.management.model.StateProjection;
+import dk.aau.smartproductionlab.dmp.management.model.TimeSeriesProjection;
 import dk.aau.smartproductionlab.dmp.management.model.WireModel;
 import org.eclipse.digitaltwin.aas4j.v3.model.OperationVariable;
 import org.eclipse.digitaltwin.aas4j.v3.model.Reference;
@@ -54,6 +57,9 @@ import org.eclipse.digitaltwin.aas4j.v3.model.SubmodelElement;
 import dk.aau.smartproductionlab.dmp.management.model.AasFixtures;
 import dk.aau.smartproductionlab.dmp.management.model.WireModel.Presence;
 import dk.aau.smartproductionlab.dmp.management.repository.AasReferenceResolver;
+import dk.aau.smartproductionlab.dmp.sparql.StateStoreSettings;
+import dk.aau.smartproductionlab.dmp.sparql.StateTerms.Cardinality;
+import dk.aau.smartproductionlab.dmp.sparql.StateTerms.ValueType;
 import org.eclipse.digitaltwin.aas4j.v3.model.SubmodelElementCollection;
 import org.junit.jupiter.api.Test;
 
@@ -637,11 +643,47 @@ class ConnectorConfigurationFactoryTest {
 				new ConnectorConfigurationFactory.RuntimeSettings(URI.create("http://aas.example:8081")));
 		assertTrue(result.issues().isEmpty(),result.issues().toString());
 		var configured=sources(result);
-		assertNull(configured.get(0).initialRead(),"a trigger is not read: its first update evaluates the mapping");
+		assertNull(configured.get(0).initialRead(),"a trigger of a mapping that writes to a device is not read");
 		assertInstanceOf(AasEventSource.class,configured.get(1).endpoint());
 		var read=assertInstanceOf(AasElementSource.class,configured.get(1).initialRead());
 		assertEquals("State",read.idShortPath());
 		assertNull(configured.get(2).initialRead(),"an MQTT topic is only received by subscription");
+	}
+
+	/**
+	 * A mapping that only records reads the AAS elements that trigger it when it is installed: the repository reports a
+	 * coordinate only when it changes, and the mapping would never evaluate without it. One that writes to a device, or
+	 * an AAS element another mapping may send to one, waits for an update.
+	 */
+	@Test
+	void anAasTriggerIsReadOnceOnlyWhereTheMappingWritesTheStateStoreAndTimeSeriesOnly() {
+		var state=new EndpointPlan("X",reference(),new MappingPlanCompiler.StateTarget(null,null,new StateProjection.Variable(
+				URI.create("http://state-store:7878/update"),"urn:graph","urn:shuttle","urn:x",ValueType.NUMBER,Cardinality.SINGLE,null)));
+		var series=new EndpointPlan("Live",reference(),new MappingPlanCompiler.SeriesTarget(null,null,"Location",
+				new TimeSeriesProjection.Series(URI.create("http://influxdb:8086/api/v2/query?org=org"),"bucket","Location",Map.of(),"$.Time",List.of(),
+						null,null,true,List.of(),false)));
+		var device=endpointPlan("write",protocolTarget(WireModel.ProtocolFamily.HTTP,"http://api.example:8080","/state",Map.of(),"POST"));
+		var element=eventProperty("copy","Copy",null);
+		var mqtt=protocolTarget(WireModel.ProtocolFamily.MQTT,"mqtt://broker.example:1883","/state",Map.of("mqv_retain","true"),null);
+		var runtime=new ConnectorConfigurationFactory.RuntimeSettings(URI.create("http://aas.example:8081"),
+				new InfluxSettings(URI.create("http://influxdb:8086"),"org","token"),null,true,
+				new StateStoreSettings(URI.create("http://state-store:7878/update")));
+		java.util.function.Function<List<EndpointPlan>,List<Source>> installed=sinks -> {
+			var result=factory.create(new Plan(List.of(new MappingPlan("position",0,List.of(eventProperty("mount","Mount",null),
+					eventProperty("base","Base","OnChange"),new EndpointPlan("topic",reference(),mqtt)),sinks,
+					Presence.absent(),Presence.absent(),Presence.absent(),Presence.absent(),Presence.absent(),List.of()))),"route",runtime);
+			assertTrue(result.issues().isEmpty(),result.issues().toString());
+			return sources(result);
+		};
+		for(var records:List.of(List.of(state),List.of(state,series))) {
+			var read=installed.apply(records);
+			assertEquals("Mount",assertInstanceOf(AasElementSource.class,read.get(0).initialRead()).idShortPath());
+			assertEquals("Base",assertInstanceOf(AasElementSource.class,read.get(1).initialRead()).idShortPath());
+			assertInstanceOf(AasEventSource.class,read.get(0).endpoint(),"it still follows its updates");
+			assertNull(read.get(2).initialRead(),"a topic is only received by subscription");
+		}
+		for(var acts:List.of(List.of(state,device),List.of(state,element)))
+			for(var source:installed.apply(acts))assertNull(source.initialRead(),"sinks "+acts.stream().map(EndpointPlan::id).toList());
 	}
 
 	@Test

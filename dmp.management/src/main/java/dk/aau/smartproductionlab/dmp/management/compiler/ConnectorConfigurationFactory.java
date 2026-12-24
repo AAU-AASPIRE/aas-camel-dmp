@@ -822,17 +822,33 @@ public final class ConnectorConfigurationFactory {
 	}
 
 	/**
-	 * An observed {@code Cached} source whose affordance can also be read (an AAS Property, an OPC UA variable) is
-	 * read once when its mapping is installed, then follows its updates; it has a value before its first update.
+	 * An observed source whose affordance can also be read is read once when its mapping is installed, then follows
+	 * its updates; it has a value before its first update. This holds for a {@code Cached} source (an AAS Property, an
+	 * OPC UA variable), and for an AAS element that triggers a mapping which {@link #onlyRecords}: the repository
+	 * reports an element only when it changes, so a value that never does (a coordinate) would never be recorded.
 	 * A source that can only be observed (an MQTT topic, an event, an HTTP subprotocol) waits for its first update.
 	 */
 	private static Source withInitialRead(Source source, EndpointPlan endpoint, MappingPlan mapping, int position,
 			Plan plan, String routeId, RuntimeSettings runtime) {
-		if (source.evaluation() != Evaluation.CACHED || source.read() || polled(endpoint)) return source;
+		if (source.read() || polled(endpoint)) return source;
+		boolean recorded = source.evaluation().triggers() && endpoint.target() instanceof DirectTarget && onlyRecords(mapping);
+		if (source.evaluation() != Evaluation.CACHED && !recorded) return source;
 		// Read as ReadAtEvaluation would read it; its issues only say that it cannot be read.
 		List<Issue> unreadable = new ArrayList<>();
 		Source read = readSource(endpoint, mapping, position, plan, routeId, runtime, unreadable);
 		return read == null || !unreadable.isEmpty() ? source : source.withInitialRead(read.endpoint());
+	}
+
+	/**
+	 * Whether the mapping writes the state store and time series only. Such a mapping may evaluate when it is installed
+	 * without an update: nothing acts on what it writes. One that writes to a device would send it an old value again at
+	 * every start of the DMP; so would one that writes an AAS element another mapping sends to a device.
+	 */
+	private static boolean onlyRecords(MappingPlan mapping) {
+		List<EndpointPlan> written = new ArrayList<>(mapping.sinks());
+		if (mapping.responseSinks().value() != null) written.addAll(mapping.responseSinks().value());
+		return !written.isEmpty() && written.stream().allMatch(sink ->
+				sink.target() instanceof StateTarget || sink.target() instanceof SeriesTarget);
 	}
 
 	/** A Source's authored {@code Evaluation/Mode}; without one, {@link Evaluation#ON_UPDATE}. */

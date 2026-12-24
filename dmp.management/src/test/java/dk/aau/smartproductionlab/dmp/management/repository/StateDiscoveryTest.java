@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
+import dk.aau.smartproductionlab.dmp.aas.configuration.AasElementSource;
 import dk.aau.smartproductionlab.dmp.core.plan.MappingRoute;
 import dk.aau.smartproductionlab.dmp.core.plan.Sink;
 import dk.aau.smartproductionlab.dmp.management.compiler.ConnectorConfigurationFactory;
@@ -84,6 +85,8 @@ class StateDiscoveryTest {
 			assertTrue(bundle.valid(), issues(bundle));
 			var route = assertInstanceOf(MappingRoute.class, bundle.bundle().route());
 			assertEquals(2, route.sources().size(), "the transfer point and the base it is relative to");
+			assertTrue(route.sources().stream().allMatch(source -> source.initialRead() instanceof AasElementSource),
+					"coordinates seldom change: they are read when the mapping is installed");
 			assertEquals(java.util.List.of("TransferPointX", "TransferPointY"),
 					route.sinks().stream().map(Sink::sinkId).toList());
 			assertTrue(route.sinks().stream().allMatch(sink -> sink.endpoint() instanceof StateEndpoint));
