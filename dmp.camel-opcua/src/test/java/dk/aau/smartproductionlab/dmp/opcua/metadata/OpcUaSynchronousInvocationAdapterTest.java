@@ -12,6 +12,9 @@ import java.util.Set;
 import org.apache.camel.impl.DefaultCamelContext;
 import dk.aau.smartproductionlab.dmp.core.configuration.route.core.ConnectorInvocationException;
 import dk.aau.smartproductionlab.dmp.core.configuration.route.core.SynchronousInvocationAdapter;
+import org.eclipse.milo.opcua.stack.core.StatusCodes;
+import org.eclipse.milo.opcua.stack.core.types.builtin.StatusCode;
+import org.eclipse.milo.opcua.stack.core.types.structured.CallMethodResult;
 import org.junit.jupiter.api.Test;
 
 class OpcUaSynchronousInvocationAdapterTest {
@@ -55,5 +58,17 @@ class OpcUaSynchronousInvocationAdapterTest {
 						Map.of("statusCode", Map.of("good", false, "value", "BadMethodInvalid")), signature));
 		assertEquals(ConnectorInvocationException.Category.REMOTE, failure.getCategory());
 		assertEquals("METHOD_STATUS_BAD", failure.getConnectorCode());
+	}
+
+	/** FORTE's server answers so when a Method takes longer than it waits: the module may still be at work. */
+	@Test
+	void aServerThatWaitedNoLongerIsNoAnswerOfTheDevice() {
+		var signature = new OpcUaMethodMetadataProvider.MethodSignature(List.of(), List.of());
+		for (var expected : Map.of(StatusCodes.Bad_Timeout, ConnectorInvocationException.Category.TIMEOUT,
+				StatusCodes.Bad_InvalidState, ConnectorInvocationException.Category.REMOTE).entrySet()) {
+			var failure = assertThrows(ConnectorInvocationException.class, () -> OpcUaSynchronousInvocationAdapter.decode(
+					new DefaultCamelContext(), new CallMethodResult(new StatusCode(expected.getKey()), null, null, null), signature));
+			assertEquals(expected.getValue(), failure.getCategory());
+		}
 	}
 }

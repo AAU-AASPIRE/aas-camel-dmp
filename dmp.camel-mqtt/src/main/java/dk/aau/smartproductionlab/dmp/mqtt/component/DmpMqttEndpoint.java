@@ -210,7 +210,7 @@ public final class DmpMqttEndpoint extends DefaultEndpoint implements MultipleCo
 			MqttSession current;
 			long admitted;
 			synchronized (this) {
-				if (session == null) throw new IllegalStateException("the MQTT producer is not started");
+				if (session == null) throw notSent("the MQTT producer is not started", null);
 				current = session;
 				admitted = generation;
 			}
@@ -233,11 +233,17 @@ public final class DmpMqttEndpoint extends DefaultEndpoint implements MultipleCo
 
 		private String request(MqttSession current, long admitted, Mqtt5PublishBuilder.Complete message, long deadline)
 				throws Exception {
-			awaitReplySubscription(current, deadline);
+			try {
+				awaitReplySubscription(current, deadline);
+			} catch (InterruptedException interrupted) {
+				throw interrupted;
+			} catch (Exception unreached) {
+				throw notSent("the MQTT broker did not confirm the subscription of the replies", unreached);
+			}
 			String correlation = UUID.randomUUID().toString();
 			CompletableFuture<String> reply;
 			synchronized (this) {
-				if (generation != admitted) throw stopped();
+				if (generation != admitted) throw notSent("the MQTT producer stopped", null);
 				reply = replies.register(this, key.brokerUrl(), replyTopic, correlation);
 			}
 			try {
@@ -278,7 +284,7 @@ public final class DmpMqttEndpoint extends DefaultEndpoint implements MultipleCo
 		private void publish(MqttSession current, long admitted, Mqtt5Publish message, long deadline) throws Exception {
 			CompletableFuture<Mqtt5PublishResult> sent;
 			synchronized (this) {
-				if (generation != admitted) throw stopped();
+				if (generation != admitted) throw notSent("the MQTT producer stopped", null);
 				sent = current.send(message);
 			}
 			try {
@@ -306,6 +312,12 @@ public final class DmpMqttEndpoint extends DefaultEndpoint implements MultipleCo
 							: "Timed out awaiting correlated MQTT reply",
 					replyTopic == null ? Map.of("topic", topic, "timeoutSeconds", replyTimeout)
 							: Map.of("topic", topic, "responseTopic", replyTopic, "timeoutSeconds", replyTimeout));
+		}
+
+		/** The request was not published. */
+		private ConnectorInvocationException notSent(String why, Exception cause) {
+			return new ConnectorInvocationException(ConnectorInvocationException.Category.NOT_SENT, "MQTT_NOT_SENT", why,
+					Map.of("topic", topic), cause);
 		}
 
 		private IllegalStateException stopped() {

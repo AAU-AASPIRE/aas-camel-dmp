@@ -68,7 +68,7 @@ public final class OpcUaSynchronousInvocationAdapter implements SynchronousInvoc
 		try {
 			signature = metadata.read(context, endpointUri);
 		} catch (RuntimeException error) {
-			throw failure(ConnectorInvocationException.Category.TRANSPORT,
+			throw failure(ConnectorInvocationException.Category.NOT_SENT,
 					"METHOD_METADATA_UNAVAILABLE", "Unable to read the configured OPC UA Method signature", error);
 		}
 
@@ -105,6 +105,9 @@ public final class OpcUaSynchronousInvocationAdapter implements SynchronousInvoc
 	static Map<String, Object> decode(CamelContext context, Object raw,
 			OpcUaMethodMetadataProvider.MethodSignature signature) {
 		if (raw instanceof CallMethodResult call) {
+			if (DmpOpcUaMethodProducer.timedOut(call.getStatusCode()))
+				throw new ConnectorInvocationException(ConnectorInvocationException.Category.TIMEOUT,
+						"METHOD_CALL_TIMEOUT", "The server waited no longer for the OPC UA Method's end", Map.of());
 			if (call.getStatusCode() == null || !call.getStatusCode().isGood()) {
 				throw new ConnectorInvocationException(ConnectorInvocationException.Category.REMOTE,
 						"METHOD_STATUS_BAD", "OPC UA Method returned a bad status", Map.of());

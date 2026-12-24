@@ -307,7 +307,7 @@ class ProtocolBridgeRouteCreatorTest extends CamelTestSupport {
 		int before = COMMAND_INVOCATIONS.get();
 		StringBuilder body = new StringBuilder();
 		int status = post("/operations/packingCellAAS/Restart/reply-failure", "{}", body);
-		assertEquals(500, status);
+		assertEquals(502, status, "the device has answered");
 		assertEquals(java.util.Map.of("code", "DMP_OPERATION_FAILED", "error", "Operation failed"),
 				Delegation.error(body.toString()));
 		assertEquals(before + 1, COMMAND_INVOCATIONS.get());

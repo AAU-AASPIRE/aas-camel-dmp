@@ -90,6 +90,25 @@ public class HttpSynchronousInvocationAdapterTest {
 	}
 
 	@Test
+	public void aDeviceThatIsNotThereWasSentNothing() throws Exception {
+		int port;
+		try (var socket = new java.net.ServerSocket(0)) { port = socket.getLocalPort(); }
+		var camel = new DefaultCamelContext();
+		camel.start();
+		try {
+			ConnectorInvocationException failure = assertThrows(ConnectorInvocationException.class, () -> invoke(
+					new HttpSynchronousInvocationAdapter(), camel, "http://127.0.0.1:" + port + "/invoke", Map.of("input", "value"), schema("POST")));
+			assertEquals(ConnectorInvocationException.Category.NOT_SENT, failure.getCategory());
+			assertEquals(ConnectorInvocationException.Category.NOT_SENT, HttpSynchronousInvocationAdapter.failure(
+					new org.apache.hc.client5.http.ConnectTimeoutException("connect timed out"), 1000).getCategory());
+			assertEquals(ConnectorInvocationException.Category.TIMEOUT, HttpSynchronousInvocationAdapter.failure(
+					new java.net.SocketTimeoutException("read timed out"), 1000).getCategory());
+		} finally {
+			camel.stop();
+		}
+	}
+
+	@Test
 	public void retryableResponsesCauseExactlyOneWireCommand() throws Exception {
 		AtomicInteger commands = new AtomicInteger();
 		AtomicInteger status = new AtomicInteger();

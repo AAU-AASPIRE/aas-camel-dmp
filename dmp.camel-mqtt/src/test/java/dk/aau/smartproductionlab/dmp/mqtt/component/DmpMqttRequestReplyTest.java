@@ -36,7 +36,7 @@ class DmpMqttRequestReplyTest {
 	void aWithheldSubackEndsTheRequestAtItsDeadlineWithoutPublishing() throws Exception {
 		try (var fixture = new Fixture(1)) {
 			fixture.broker.withholdSubscription = 1;
-			assertTimesOut(fixture, "withheld");
+			assertNotSent(fixture, "withheld");
 			assertEquals(0, fixture.broker.publications.get());
 			fixture.stop();
 		}
@@ -49,7 +49,7 @@ class DmpMqttRequestReplyTest {
 			fixture.broker.withholdSubscription = 2;
 			fixture.broker.subscriber.close();
 			assertTrue(fixture.broker.secondSubscription.await(5, TimeUnit.SECONDS), "the session subscribes again after the reconnect");
-			assertTimesOut(fixture, "withheld");
+			assertNotSent(fixture, "withheld");
 			assertEquals(1, fixture.broker.publications.get(), "nothing is published unconfirmed, and the warm command is not replayed");
 			fixture.stop();
 		}
@@ -165,6 +165,13 @@ class DmpMqttRequestReplyTest {
 			assertEquals(1, fixture.broker.publications.get());
 			fixture.stop();
 		}
+	}
+
+	/** Nothing was published, so the device did nothing: not a timeout, which leaves that open. */
+	private static void assertNotSent(Fixture fixture, String label) throws Exception {
+		var failure = assertThrows(ConnectorInvocationException.class, () -> fixture.producer.process(fixture.request()), label);
+		assertEquals("MQTT_NOT_SENT", failure.getConnectorCode(), label);
+		assertEquals(ConnectorInvocationException.Category.NOT_SENT, failure.getCategory(), label);
 	}
 
 	private static void assertTimesOut(Fixture fixture, String label) throws Exception {

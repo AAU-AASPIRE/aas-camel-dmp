@@ -6,7 +6,12 @@ import java.util.Map;
 
 /** Protocol-neutral invocation outcome failure for a source adapter to translate. */
 public final class ConnectorInvocationException extends RuntimeException {
-	public enum Category { REMOTE, TIMEOUT, CONFIGURATION, TRANSPORT }
+	/**
+	 * What is known of the device: {@code REMOTE}, it answered with an error or with what cannot be read;
+	 * {@code TIMEOUT} and {@code TRANSPORT}, it was sent something and nothing says what came of it;
+	 * {@code NOT_SENT}, it was not reached; {@code CONFIGURATION}, the invocation cannot be made as configured.
+	 */
+	public enum Category { REMOTE, TIMEOUT, CONFIGURATION, TRANSPORT, NOT_SENT }
 
 	private final Category category;
 	private final String connectorCode;

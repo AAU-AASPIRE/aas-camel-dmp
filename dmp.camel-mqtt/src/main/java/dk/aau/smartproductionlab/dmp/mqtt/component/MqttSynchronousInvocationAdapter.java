@@ -101,7 +101,8 @@ public final class MqttSynchronousInvocationAdapter implements SynchronousInvoca
 					"MQTT_REQUEST_TIMEOUT", "Timed out awaiting correlated MQTT reply",
 					Map.of());
 		}
-		return new ConnectorInvocationException(ConnectorInvocationException.Category.REMOTE,
+		// The broker refused the publication, or the connection ended before the reply: what the device did is not known.
+		return new ConnectorInvocationException(ConnectorInvocationException.Category.TRANSPORT,
 				"MQTT_REQUEST_FAILED", "MQTT request/reply exchange failed",
 				Map.of());
 	}

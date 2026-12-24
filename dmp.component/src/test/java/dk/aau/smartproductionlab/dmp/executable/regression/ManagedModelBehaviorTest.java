@@ -169,7 +169,7 @@ class ManagedModelBehaviorTest {
 						assertEquals("POST", method.get());
 						assertEquals("mode=quick", query.get());
 						assertEquals(JsonParser.parseString(payload), JsonParser.parseString(command.get()), "caller field names cannot imply internal framing");
-						assertEquals(scenario == 2 ? 500 : scenario == 3 ? 502 : 200, response.statusCode(), response.body());
+						assertEquals(scenario >= 2 ? 502 : 200, response.statusCode(), response.body());
 						assertFalse(response.body().contains("secret-password"), "caller diagnostics must not expose connector causes");
 						if (scenario < 2) assertEquals(JsonParser.parseString(scenario == 0 ? "{}"
 								: "{\"seen\":\"001\"}"), JsonParser.parseString(OperationCalls.outputs(response.body())));

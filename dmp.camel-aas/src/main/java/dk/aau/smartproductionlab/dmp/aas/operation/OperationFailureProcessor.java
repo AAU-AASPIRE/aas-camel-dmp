@@ -39,11 +39,19 @@ import dk.aau.smartproductionlab.dmp.core.util.JsonCodec;
  * ({@code doCatch}): marks the delegation failed (the writeback must NOT
  * store an error payload as the effective value) and answers with an HTTP
  * error status and the AAS API's {@code Result}: one error message with the
- * DMP's code, a safe text and the invocation id as its correlationId. Typed
- * failures map to 400/500/502/504; untyped failures use the status wired
- * by the route creator. Exception messages and connector/validation details
+ * DMP's code, a safe text and the invocation id as its correlationId.
+ * BaSyx reports a failed delegation by status alone, so the status says what is
+ * known of the device:
+ * <ul>
+ * <li>400: the caller's request is wrong; nothing was sent;</li>
+ * <li>500 (the status wired by the route creator): no command could be made of it; nothing was sent;</li>
+ * <li>503: the device, or a source the command needs, could not be reached; nothing was sent;</li>
+ * <li>502: the device answered, with an error or with what cannot be read or mapped;</li>
+ * <li>504: the command was sent and nothing says what the device did.</li>
+ * </ul>
+ * Exception messages and connector/validation details
  * are never public diagnostics or log fields; only the names of omitted inputs
- * reach a 400. BaSyx reports a failed delegation by status alone.
+ * reach a 400.
  *
  * @author aas-camel-dmp
  */
@@ -68,7 +76,9 @@ public class OperationFailureProcessor implements Processor {
 				break;
 			}
 		}
-		int callerStatus = status;
+		boolean sent = SyncOperationProcessor.commandSent(exchange);
+		int callerStatus = !sent ? status
+				: SyncOperationProcessor.answered(exchange) ? HttpURLConnection.HTTP_BAD_GATEWAY : HttpURLConnection.HTTP_GATEWAY_TIMEOUT;
 		String code = status == HttpURLConnection.HTTP_GATEWAY_TIMEOUT ? "DMP_DEVICE_TIMEOUT" : "DMP_OPERATION_FAILED";
 		String message = status == HttpURLConnection.HTTP_GATEWAY_TIMEOUT ? "Device invocation timed out" : "Operation failed";
 		exchange.setProperty(OperationPayloads.OPERATION_DELEGATION_FAILED, true);
@@ -88,6 +98,7 @@ public class OperationFailureProcessor implements Processor {
 				code = "DMP_RESPONSE_VALIDATION_FAILED";
 				message = "Device response violates the declared output schema";
 			} else if ("DMP_RESPONSE_MAPPING_FAILED".equals(validation.getCode())) {
+				callerStatus = HttpURLConnection.HTTP_BAD_GATEWAY;
 				code = "DMP_RESPONSE_MAPPING_FAILED";
 				message = "Response mapping failed";
 			}
@@ -105,7 +116,7 @@ public class OperationFailureProcessor implements Processor {
 			}
 			default -> {
 				code = "DMP_RESPONSE_MAPPING_FAILED";
-				callerStatus = HttpURLConnection.HTTP_INTERNAL_ERROR;
+				callerStatus = HttpURLConnection.HTTP_BAD_GATEWAY;
 				message = "Response mapping failed";
 			}
 			}
@@ -122,15 +133,26 @@ public class OperationFailureProcessor implements Processor {
 				message = "Device invocation timed out";
 			}
 			case TRANSPORT -> {
-				callerStatus = HttpURLConnection.HTTP_BAD_GATEWAY;
+				callerStatus = HttpURLConnection.HTTP_GATEWAY_TIMEOUT;
 				code = "DMP_DEVICE_TRANSPORT_ERROR";
 				message = "Device transport failed";
+			}
+			case NOT_SENT -> {
+				callerStatus = HttpURLConnection.HTTP_UNAVAILABLE;
+				code = "DMP_DEVICE_NOT_REACHED";
+				message = "Device could not be reached; nothing was sent";
 			}
 			default -> {
 				callerStatus = HttpURLConnection.HTTP_INTERNAL_ERROR;
 				code = "DMP_CONNECTOR_CONFIGURATION_ERROR";
 				message = "Connector configuration failed";
 			}
+			}
+			// Before the command, a connector only reads a source the command needs.
+			if (!sent && connectorFailure.getCategory() != ConnectorInvocationException.Category.CONFIGURATION) {
+				callerStatus = HttpURLConnection.HTTP_UNAVAILABLE;
+				code = "DMP_SOURCE_READ_FAILED";
+				message = "A source could not be read; nothing was sent";
 			}
 		}
 		if (callerStatus == HttpURLConnection.HTTP_BAD_REQUEST && caught instanceof OperationValidationException validation

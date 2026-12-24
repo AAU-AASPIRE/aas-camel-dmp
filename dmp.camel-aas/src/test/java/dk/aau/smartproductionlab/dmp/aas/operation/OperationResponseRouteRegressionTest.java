@@ -166,7 +166,7 @@ class OperationResponseRouteRegressionTest extends CamelTestSupport {
 	}
 
 	private void assertMappingFailure(Exchange result) {
-		assertEquals(500, result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE));
+		assertEquals(502, result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE));
 		assertEquals("DMP_RESPONSE_MAPPING_FAILED", Delegation.error(result.getMessage().getBody(String.class)).get("code"));
 		assertEquals(1, invocations.get());
 		assertEquals(0, responseTransforms.get());

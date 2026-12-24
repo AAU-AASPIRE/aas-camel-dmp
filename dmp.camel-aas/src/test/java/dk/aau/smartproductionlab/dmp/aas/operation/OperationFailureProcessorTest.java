@@ -43,25 +43,51 @@ class OperationFailureProcessorTest {
 		}
 	}
 
+	/** The status alone reaches a caller behind BaSyx, so it says whether the device was sent anything and answered. */
+	@Test
+	void anUntypedFailureIsAnsweredByHowFarTheCallCame() throws Exception {
+		var failure = new IllegalStateException(SECRET);
+		assertDiagnostic(failure, 500, 500, "DMP_OPERATION_FAILED", "Operation failed");
+		assertDiagnostic(failure, 500, 504, "DMP_OPERATION_FAILED", "Operation failed", SyncOperationProcessor.COMMAND_READY);
+		assertDiagnostic(failure, 500, 502, "DMP_OPERATION_FAILED", "Operation failed", SyncOperationProcessor.COMMAND_READY,
+				SyncOperationProcessor.COMMAND_REPLY);
+	}
+
+	@Test
+	void aSourceThatCannotBeReadBeforeTheCommandMeansNothingWasSent() throws Exception {
+		for (var category : ConnectorInvocationException.Category.values()) {
+			var failure = new ConnectorInvocationException(category, "DMP_SOURCE_READ_FAILED", URI, Map.of());
+			if (category == ConnectorInvocationException.Category.CONFIGURATION)
+				assertDiagnostic(failure, 500, 500, "DMP_CONNECTOR_CONFIGURATION_ERROR", "Connector configuration failed");
+			else assertDiagnostic(failure, 500, 503, "DMP_SOURCE_READ_FAILED", "A source could not be read; nothing was sent");
+		}
+	}
+
 	@Test
 	void typedConnectorMessagesCodesAndDetailsAreNotTrustedPublicText() throws Exception {
 		var categories = ConnectorInvocationException.Category.values();
 		var codes = Map.of(ConnectorInvocationException.Category.REMOTE, "DMP_DEVICE_ERROR",
 				ConnectorInvocationException.Category.TIMEOUT, "DMP_DEVICE_TIMEOUT",
 				ConnectorInvocationException.Category.TRANSPORT, "DMP_DEVICE_TRANSPORT_ERROR",
+				ConnectorInvocationException.Category.NOT_SENT, "DMP_DEVICE_NOT_REACHED",
 				ConnectorInvocationException.Category.CONFIGURATION, "DMP_CONNECTOR_CONFIGURATION_ERROR");
 		var messages = Map.of(ConnectorInvocationException.Category.REMOTE, "Device invocation failed",
 				ConnectorInvocationException.Category.TIMEOUT, "Device invocation timed out",
 				ConnectorInvocationException.Category.TRANSPORT, "Device transport failed",
+				ConnectorInvocationException.Category.NOT_SENT, "Device could not be reached; nothing was sent",
 				ConnectorInvocationException.Category.CONFIGURATION, "Connector configuration failed");
 		for (var category : categories) {
 			var failure = new ConnectorInvocationException(category, SECRET, URI,
 					Map.of("cause", URI, "deviceError", Map.of("password", SECRET), "endpoint", URI));
-			int status = category == ConnectorInvocationException.Category.TIMEOUT ? 504
-					: category == ConnectorInvocationException.Category.CONFIGURATION ? 500 : 502;
-			assertDiagnostic(failure, 500, status, codes.get(category), messages.get(category));
+			int status = switch (category) {
+			case REMOTE -> 502;
+			case TIMEOUT, TRANSPORT -> 504;
+			case NOT_SENT -> 503;
+			case CONFIGURATION -> 500;
+			};
+			assertDiagnostic(failure, 500, status, codes.get(category), messages.get(category), SyncOperationProcessor.COMMAND_READY);
 			assertDiagnostic(new org.apache.camel.CamelExecutionException(URI, null, failure),
-					500, status, codes.get(category), messages.get(category));
+					500, status, codes.get(category), messages.get(category), SyncOperationProcessor.COMMAND_READY);
 		}
 	}
 
@@ -74,7 +100,7 @@ class OperationFailureProcessorTest {
 			String message = stage == PayloadValidationException.Stage.COMMAND ? "Mapped command violates the declared input schema"
 					: stage == PayloadValidationException.Stage.RESPONSE ? "Device response violates the declared output schema"
 					: "Response mapping failed";
-			int status = stage == PayloadValidationException.Stage.RESPONSE ? 502 : 500;
+			int status = stage == PayloadValidationException.Stage.COMMAND ? 500 : 502;
 			assertDiagnostic(new PayloadValidationException(stage, URI, List.of(SECRET)), 500, status, code, message);
 			assertDiagnostic(new OperationValidationException(code, status, URI, List.of(SECRET)),
 					500, status, code, message);
@@ -91,7 +117,7 @@ class OperationFailureProcessorTest {
 	}
 
 	private void assertDiagnostic(Exception failure, int configuredStatus, int expectedStatus,
-			String expectedCode, String expectedMessage) throws Exception {
+			String expectedCode, String expectedMessage, String... reached) throws Exception {
 		// The reactor's active SLF4J provider is SimpleLogger, not the legacy Log4j binding.
 		var logs = new ByteArrayOutputStream();
 		PrintStream previous = System.err;
@@ -100,6 +126,7 @@ class OperationFailureProcessorTest {
 			System.setErr(capture);
 			var exchange = new DefaultExchange(camel);
 			exchange.setProperty(Exchange.EXCEPTION_CAUGHT, failure);
+			for (String property : reached) exchange.setProperty(property, true);
 			var context = OperationContext.builder(SECRET, URI)
 				.callerInputSourcePaths(Map.of(SECRET, "$"))
 				.callerReplySinkId(SECRET)

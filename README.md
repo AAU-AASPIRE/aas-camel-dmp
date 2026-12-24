@@ -52,6 +52,15 @@ docker run -p 8080:8080 \
 ```
 
 Port 8080 serves delegated Operation calls, `/health` and `/management/status`.
+A failed call's status says what is known of the device, since BaSyx passes on nothing else:
+
+| Status | The device |
+| --- | --- |
+| 400, 500 | was sent nothing: the request is wrong, or no command could be made of it |
+| 503 | was sent nothing: it, or a value the command needs, was not reached |
+| 502 | answered: with an error, or with something that cannot be read |
+| 504 | was sent the command, and nothing says what it did |
+
 `/management/status` shows each mapping as `installed`, `blocked`, `stale` or
 `failed`.
 

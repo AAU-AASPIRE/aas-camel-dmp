@@ -14,8 +14,11 @@ import org.apache.camel.component.milo.client.MiloClientConnection;
 import org.apache.camel.support.DefaultProducer;
 import dk.aau.smartproductionlab.dmp.core.configuration.route.core.ConnectorInvocationException;
 import org.eclipse.milo.opcua.sdk.client.OpcUaClient;
+import org.eclipse.milo.opcua.stack.core.StatusCodes;
 import org.eclipse.milo.opcua.stack.core.UaException;
+import org.eclipse.milo.opcua.stack.core.UaServiceFaultException;
 import org.eclipse.milo.opcua.stack.core.types.builtin.NodeId;
+import org.eclipse.milo.opcua.stack.core.types.builtin.StatusCode;
 import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
 import org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned;
 import org.eclipse.milo.opcua.stack.core.types.structured.CallMethodResult;
@@ -71,10 +74,9 @@ public final class DmpOpcUaMethodProducer extends DefaultProducer {
 	 * The Call as {@link OpcUaClient#callAsync} makes it, but with {@code timeoutMs} as its timeout hint: the client's
 	 * requestTimeout (30 s, shared by every endpoint of the session) would otherwise end a longer call first.
 	 */
-	private static CompletableFuture<CallResponse> call(OpcUaClient client, CallMethodRequest request, long timeoutMs) {
-		return client.getSessionAsync().thenCompose(session -> client.sendRequestAsync(new CallRequest(
-				client.newRequestHeader(session.getAuthenticationToken(), Unsigned.uint(timeoutMs)), new CallMethodRequest[] { request })))
-				.thenApply(CallResponse.class::cast);
+	private static CompletableFuture<CallResponse> call(OpcUaClient client, NodeId token, CallMethodRequest request, long timeoutMs) {
+		return client.sendRequestAsync(new CallRequest(client.newRequestHeader(token, Unsigned.uint(timeoutMs)),
+				new CallMethodRequest[] { request })).thenApply(CallResponse.class::cast);
 	}
 
 	@Override
@@ -82,18 +84,23 @@ public final class DmpOpcUaMethodProducer extends DefaultProducer {
 		Variant[] pending = arguments(exchange.getMessage().getBody());
 		Long timeout = exchange.getMessage().getHeader(CALL_TIMEOUT_HEADER, Long.class);
 		long timeoutMs = timeout == null || timeout <= 0 ? DEFAULT_TIMEOUT_MS : timeout;
+		long started = System.nanoTime();
+		boolean sent = false, answered = false;
 		try {
 			// Not sent yet: while the connection (re)connects, the Call waits for it (a third of its time, at most 10 s).
-			long started = System.nanoTime();
 			var client = OpcUaConnections.awaitClient(connection, timeoutMs / 3);
 			if (client == null) throw new IllegalStateException("OPC UA client is not connected");
-			long remainingMs = Math.max(1, timeoutMs - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
 			Variant[] arguments = encoded(pending, client);
 			NodeId[] target = target(client);
 			var object = target[0];
 			var method = target[1];
-			CallResponse response = call(client, new CallMethodRequest(object, method, arguments), remainingMs)
+			NodeId token = client.getSessionAsync().get(Math.min(OpcUaConnections.MAX_WAIT_MS, remaining(timeoutMs, started)),
+					TimeUnit.MILLISECONDS).getAuthenticationToken();
+			long remainingMs = remaining(timeoutMs, started);
+			sent = true;
+			CallResponse response = call(client, token, new CallMethodRequest(object, method, arguments), remainingMs)
 					.get(remainingMs, TimeUnit.MILLISECONDS);
+			answered = true;
 			if (response == null || response.getResults() == null || response.getResults().length != 1)
 				throw new ConnectorInvocationException(ConnectorInvocationException.Category.REMOTE,
 						"METHOD_RESULT_INVALID", "OPC UA Method returned an unreadable result", Map.of());
@@ -104,16 +111,23 @@ public final class DmpOpcUaMethodProducer extends DefaultProducer {
 							result.getInputArgumentDiagnosticInfos(),
 							(Variant[]) OpcUaStructures.decoded(result.getOutputArguments(), client)));
 		} catch (TimeoutException timeoutFailure) {
+			if (!sent) throw notSent(timeoutFailure);
 			throw new ConnectorInvocationException(ConnectorInvocationException.Category.TIMEOUT,
 					"METHOD_CALL_TIMEOUT", "OPC UA Method invocation timed out", Map.of("timeoutMillis", timeoutMs));
 		} catch (InterruptedException interrupted) {
 			Thread.currentThread().interrupt();
-			throw transport(interrupted);
+			throw sent ? unanswered(interrupted) : notSent(interrupted);
 		} catch (ConnectorInvocationException typed) {
 			throw typed;
 		} catch (ExecutionException | RuntimeException | org.eclipse.milo.opcua.stack.core.UaException failure) {
-			throw transport(failure);
+			if (answered) throw new ConnectorInvocationException(ConnectorInvocationException.Category.REMOTE, "METHOD_RESULT_INVALID",
+					"OPC UA Method returned an unreadable result", Map.of("cause", String.valueOf(failure.getMessage())));
+			throw sent ? unanswered(failure) : notSent(failure);
 		}
+	}
+
+	private static long remaining(long timeoutMs, long started) {
+		return Math.max(1, timeoutMs - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
 	}
 
 	private static Variant[] arguments(Object body) {
@@ -141,8 +155,24 @@ public final class DmpOpcUaMethodProducer extends DefaultProducer {
 		return encoded;
 	}
 
-	private static ConnectorInvocationException transport(Exception failure) {
-		return new ConnectorInvocationException(ConnectorInvocationException.Category.REMOTE,
+	/** The server was not reached, or the Method is not on it: the Call was not sent. */
+	private static ConnectorInvocationException notSent(Exception failure) {
+		return new ConnectorInvocationException(ConnectorInvocationException.Category.NOT_SENT,
+				"METHOD_NOT_CALLED", "OPC UA Method could not be called", Map.of("cause", String.valueOf(failure.getMessage())));
+	}
+
+	/** Whether a server's status says only that it waited no longer for its device: what the device did is not known. */
+	public static boolean timedOut(StatusCode status) {
+		return status != null && (status.getValue() == StatusCodes.Bad_Timeout || status.getValue() == StatusCodes.Bad_RequestTimeout);
+	}
+
+	/** The Call was sent: the server refused it with a service fault, or nothing says what became of it. */
+	static ConnectorInvocationException unanswered(Exception failure) {
+		boolean refused = false;
+		for (Throwable cause = failure; cause != null && !refused; cause = cause.getCause())
+			refused = cause instanceof UaServiceFaultException fault && !timedOut(fault.getStatusCode());
+		return new ConnectorInvocationException(refused ? ConnectorInvocationException.Category.REMOTE
+				: ConnectorInvocationException.Category.TRANSPORT,
 				"METHOD_CALL_FAILED", "OPC UA Method invocation failed", Map.of("cause", String.valueOf(failure.getMessage())));
 	}
 }

@@ -106,6 +106,7 @@ public class MqttSynchronousInvocationAdapterTest {
 		String secret = "dmp-mqtt:command?password=not-public&userName=private";
 		var failure = MqttSynchronousInvocationAdapter.translateFailure(new IllegalStateException(secret));
 		assertEquals("MQTT_REQUEST_FAILED", failure.getConnectorCode());
+		assertEquals(ConnectorInvocationException.Category.TRANSPORT, failure.getCategory(), "what the device did is not known");
 		assertEquals(Map.of(), failure.getDetails());
 	}
 

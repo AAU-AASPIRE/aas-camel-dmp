@@ -53,7 +53,12 @@ public final class HttpSynchronousInvocationAdapter implements SynchronousInvoca
 		if (reply instanceof Map<?, ?> map) return stringMap(map);
 		String text = reply == null ? null : context.getTypeConverter().convertTo(String.class, reply);
 		if (text == null || text.isBlank()) return Map.of();
-		Object decoded = JsonCodec.parseJson(text);
+		Object decoded;
+		try {
+			decoded = JsonCodec.parseJson(text);
+		} catch (RuntimeException unreadable) {
+			decoded = null; // the device has answered, whatever it says
+		}
 		if (!(decoded instanceof Map<?, ?> resultMap)) {
 			throw new ConnectorInvocationException(ConnectorInvocationException.Category.REMOTE,
 					"HTTP_REPLY_INVALID", "HTTP action reply is not a JSON object", Map.of());
@@ -64,6 +69,12 @@ public final class HttpSynchronousInvocationAdapter implements SynchronousInvoca
 	static ConnectorInvocationException failure(Exception error, long timeoutMillis) {
 		for (Throwable current = error; current != null; current = current.getCause()) {
 			if (current instanceof ConnectorInvocationException typed) return typed;
+			// No connection: nothing was sent. (A connection that takes too long is a SocketTimeoutException too.)
+			if (current instanceof java.net.ConnectException || current instanceof java.net.UnknownHostException
+					|| current instanceof java.net.NoRouteToHostException
+					|| current instanceof org.apache.hc.client5.http.ConnectTimeoutException)
+				return new ConnectorInvocationException(ConnectorInvocationException.Category.NOT_SENT,
+						"HTTP_NOT_CONNECTED", "HTTP action endpoint could not be reached", Map.of("cause", causalMessage(error)));
 			if (current instanceof java.net.SocketTimeoutException
 					|| current instanceof org.apache.hc.core5.util.TimeoutValueException)
 				return new ConnectorInvocationException(ConnectorInvocationException.Category.TIMEOUT,

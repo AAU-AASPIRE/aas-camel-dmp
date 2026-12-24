@@ -71,7 +71,9 @@ public class SyncOperationProcessor implements ManagedRouteResource {
 	private static final String REQUEST_SOURCES = "dmp.operation.requestSources";
 	/** The request transformation's result keyed by SinkId. */
 	private static final String REQUEST_RESULT = "dmp.operation.requestResult";
-	private static final String COMMAND_REPLY = "dmp.operation.commandReply";
+	static final String COMMAND_REPLY = "dmp.operation.commandReply";
+	/** Set once the command is ready: what fails before it sent nothing to the device. */
+	static final String COMMAND_READY = "dmp.operation.commandReady";
 	/** A property write: the value written, which is also the call's reply. */
 	private static final String WRITTEN_VALUE = "dmp.operation.writtenValue";
 
@@ -227,6 +229,7 @@ public class SyncOperationProcessor implements ManagedRouteResource {
 					"Mapped command violates the declared input schema",
 				java.util.List.of(invalid.getMessage()));
 		}
+		exchange.setProperty(COMMAND_READY, true);
 		exchange.getMessage().setBody(command);
 	}
 
@@ -257,12 +260,23 @@ public class SyncOperationProcessor implements ManagedRouteResource {
 		Object body = written == null ? dk.aau.smartproductionlab.dmp.core.util.JsonPointer.JSON_NULL : written;
 		if (json && written instanceof String) body = new dk.aau.smartproductionlab.dmp.core.util.ConnectorJsonPayload(written);
 		if (json) exchange.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/json");
+		exchange.setProperty(COMMAND_READY, true);
 		exchange.getMessage().setBody(body);
 	}
 
 	/** After the trigger: keeps the connector's reply, validated against the declared output schema. */
 	public void acceptReply(Exchange exchange) {
 		exchange.setProperty(COMMAND_REPLY, normalizeReply(exchange, exchange.getMessage().getBody()));
+	}
+
+	/** Whether the command was handed to its connector; one that did not reach the device says so (NOT_SENT). */
+	static boolean commandSent(Exchange exchange) {
+		return exchange.getProperty(COMMAND_READY) != null;
+	}
+
+	/** Whether the device's reply arrived and was read. */
+	static boolean answered(Exchange exchange) {
+		return exchange.getProperty(COMMAND_REPLY) != null;
 	}
 
 	/** The connector's invocation steps for the action endpoint, or a plain InOut send. */
@@ -288,6 +302,12 @@ public class SyncOperationProcessor implements ManagedRouteResource {
 		Exception caught = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
 		for (Throwable cause = caught; cause != null; cause = cause.getCause() == cause ? null : cause.getCause())
 			if (cause instanceof dk.aau.smartproductionlab.dmp.core.configuration.route.core.ConnectorInvocationException typed) throw typed;
+		for (Throwable cause = caught; cause != null; cause = cause.getCause() == cause ? null : cause.getCause())
+			if (cause instanceof java.net.ConnectException || cause instanceof java.net.UnknownHostException
+					|| cause instanceof java.net.NoRouteToHostException)
+				throw new dk.aau.smartproductionlab.dmp.core.configuration.route.core.ConnectorInvocationException(
+						dk.aau.smartproductionlab.dmp.core.configuration.route.core.ConnectorInvocationException.Category.NOT_SENT,
+						"DMP_WRITE_NOT_SENT", "the device could not be reached for the property write", Map.of());
 		// A device that answered with an error (HTTP non-2xx) is a remote failure; anything else is transport.
 		boolean answered = caught != null && "org.apache.camel.http.base.HttpOperationFailedException".equals(caught.getClass().getName());
 		throw new dk.aau.smartproductionlab.dmp.core.configuration.route.core.ConnectorInvocationException(

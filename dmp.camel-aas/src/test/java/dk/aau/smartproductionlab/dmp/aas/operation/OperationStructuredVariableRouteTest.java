@@ -114,7 +114,7 @@ class OperationStructuredVariableRouteTest {
 	void replyThatContradictsTheDeclaredShapeFails() throws Exception {
 		String basyx = basyxRequest();
 		String scalarForList = "function aimc_main(sources) return { Reply = { Plan = 'not a list' } } end";
-		var reply = Delegation.error(invoke(basyx, new AtomicReference<>(), scalarForList, 500));
+		var reply = Delegation.error(invoke(basyx, new AtomicReference<>(), scalarForList, 502));
 		assertEquals("DMP_RESPONSE_MAPPING_FAILED", reply.get("code"));
 	}
 

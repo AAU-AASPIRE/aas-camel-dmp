@@ -107,6 +107,7 @@ class OperationConnectorsTest {
 		HttpServer device = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		device.createContext("/setpoint", exchange -> {
 			received.add(exchange.getRequestMethod() + " " + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+			exchange.getResponseHeaders().set("Connection", "close");
 			exchange.sendResponseHeaders(status.get(), -1);
 			exchange.close();
 		});
@@ -126,6 +127,12 @@ class OperationConnectorsTest {
 			reply = call("{\"Setpoint\":8}");
 			assertEquals(502, reply.statusCode(), reply.body());
 			assertEquals("DMP_DEVICE_ERROR", OperationCalls.error(reply.body()).get("code"));
+
+			device.stop(0);
+			reply = call("{\"Setpoint\":9}");
+			assertEquals(503, reply.statusCode(), "nothing was sent: " + reply.body());
+			assertEquals("DMP_DEVICE_NOT_REACHED", OperationCalls.error(reply.body()).get("code"));
+			assertEquals(2, received.size(), String.valueOf(received));
 		} finally {
 			device.stop(0);
 		}
