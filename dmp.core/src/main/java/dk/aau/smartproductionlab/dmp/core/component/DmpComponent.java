@@ -493,7 +493,7 @@ public class DmpComponent {
 		List<String> routeIds = new ArrayList<>(bundle.remainingRouteIds);
 		Collections.reverse(routeIds);
 		List<Exception> failures = new ArrayList<>();
-		// Stop/drain ingress first, retaining all downstream and detached-write targets.
+		// Ingress is closed: let the admitted calls finish, then the detached work, then stop ingress, then the rest.
 		List<String> ingress = routeIds.stream().filter(id -> bundle.builder == null
 				|| bundle.builder.getIngressInventory().contains(id)).toList();
 		try {
@@ -508,6 +508,13 @@ public class DmpComponent {
 			failures.add(failure);
 		}
 		if (!failures.isEmpty()) throw bundleFailure(bundle, "drain ingress for", failures);
+		// Before the ingress routes stop: a detached write still queued is sent by its route's own Wire Tap, which Camel
+		// counts as pending only once it runs and which sends nothing any more when its route has stopped.
+		for (ManagedRouteResource resource : bundle.remainingResources) {
+			try { resource.drain(Duration.ofNanos(Math.max(0, deadline - System.nanoTime()))); }
+			catch (Exception failure) { failures.add(failure); }
+		}
+		if (!failures.isEmpty()) throw bundleFailure(bundle, "drain detached work for", failures);
 		for (String routeId : ingress) {
 			try {
 				stopRouteBefore(routeId, deadline);
@@ -517,11 +524,6 @@ public class DmpComponent {
 			}
 		}
 		if (!failures.isEmpty()) throw bundleFailure(bundle, "stop", failures);
-		for (ManagedRouteResource resource : bundle.remainingResources) {
-			try { resource.drain(Duration.ofNanos(Math.max(0, deadline - System.nanoTime()))); }
-			catch (Exception failure) { failures.add(failure); }
-		}
-		if (!failures.isEmpty()) throw bundleFailure(bundle, "drain detached work for", failures);
 		for (String routeId : routeIds) {
 			if (ingress.contains(routeId)) continue;
 			try { stopRouteBefore(routeId, deadline); }

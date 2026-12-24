@@ -227,11 +227,52 @@ class ManagedBridgeLifecycleTest {
 		} finally { if (template != null) template.stop(); runtime.stopComponent(); }
 	}
 
-	private static int executorCount(Runtime runtime) throws Exception {
+	@Test
+	void aReplyStillQueuedWhenItsMappingIsRemovedIsWritten() throws Exception {
+		Runtime runtime = new Runtime();
+		org.apache.camel.ProducerTemplate template = null;
+		var release = new java.util.concurrent.CountDownLatch(1);
+		var writes = new java.util.concurrent.atomic.AtomicInteger();
+		var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+		try {
+			runtime.startComponent();
+			runtime.context().addRoutes(new org.apache.camel.builder.RouteBuilder() {
+				@Override public void configure() {
+					from("direct:managed-request-transform").process(exchange ->
+							exchange.getMessage().setBody(Map.of("command", exchange.getMessage().getBody(Map.class).get("Action"))));
+					from("direct:managed-response-transform").process(exchange -> { });
+					from("direct:managed-command-sink").setBody(constant(Map.of("reply", "accepted")));
+					from("direct:queued-reply").process(exchange -> writes.incrementAndGet());
+				}
+			});
+			template = runtime.context().createProducerTemplate();
+			var before = List.copyOf(executors(runtime));
+			var bundle = runtime.installBundle("A", operationWithReply("operation-A", "/queued/A", "direct:queued-reply"));
+			var writeExecutors = executors(runtime).stream().filter(executor -> !before.contains(executor)).toList();
+			assertEquals(1, writeExecutors.size());
+			// The mapping's write worker gets no turn yet, as on a busy machine: the call is answered, its write queued.
+			((java.util.concurrent.ExecutorService) writeExecutors.get(0)).submit(() -> release.await(5, java.util.concurrent.TimeUnit.SECONDS));
+			template.requestBody("direct:operation-A", OperationCalls.of("{\"value\":1}"));
+			var removal = pool.submit(() -> runtime.removeBundle(bundle));
+			assertThrows(java.util.concurrent.TimeoutException.class, () -> removal.get(1, java.util.concurrent.TimeUnit.SECONDS));
+			assertEquals(0, writes.get());
+			release.countDown();
+			removal.get(3, java.util.concurrent.TimeUnit.SECONDS);
+			assertEquals(1, writes.get(), "the queued write must go out before its mapping does");
+		} finally {
+			release.countDown(); pool.shutdownNow();
+			if (template != null) template.stop();
+			runtime.stopComponent();
+		}
+	}
+
+	private static int executorCount(Runtime runtime) throws Exception { return executors(runtime).size(); }
+
+	private static List<?> executors(Runtime runtime) throws Exception {
 		// Camel 4.22 has no public executor inventory; verify retention, not merely live threads.
 		var field = org.apache.camel.impl.engine.BaseExecutorServiceManager.class.getDeclaredField("executorServices");
 		field.setAccessible(true);
-		return ((List<?>) field.get(runtime.context().getExecutorServiceManager())).size();
+		return (List<?>) field.get(runtime.context().getExecutorServiceManager());
 	}
 
 	@Test
