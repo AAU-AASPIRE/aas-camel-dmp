@@ -45,6 +45,9 @@ public record OpcUaEndpoint(String host, int port, String servicePath, String no
 	private static Map<String, String> defaults(Map<String, String> options) {
 		Map<String, String> all = new LinkedHashMap<>(options);
 		all.putIfAbsent("allowedSecurityPolicies", "None");
+		// The server is reached at the AID's base, not at the host it names in its endpoints: that host (often its
+		// hostname, e.g. 4diac FORTE's) need not resolve where the DMP runs, such as in a container.
+		all.putIfAbsent("overrideHost", "true");
 		// Read, Write and Call give up after 30 s, as HTTP and MQTT actions do (Milo's default is 60 s).
 		all.putIfAbsent("requestTimeout", "30000");
 		return all;

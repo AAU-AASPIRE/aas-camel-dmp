@@ -96,8 +96,9 @@ class OpcUaSubscriptionSourcesTest {
 	@BeforeEach
 	void start() throws Exception {
 		devicePort = freePort();
+		// Named by a host that does not resolve here, as a module's own hostname does not in the DMP's container.
 		var endpoint = EndpointConfig.newBuilder().setBindAddress("127.0.0.1").setBindPort(devicePort)
-				.setHostname("127.0.0.1").setPath("").setSecurityPolicy(SecurityPolicy.None)
+				.setHostname("module.invalid").setPath("").setSecurityPolicy(SecurityPolicy.None)
 				.setSecurityMode(MessageSecurityMode.None).addTokenPolicy(OpcUaServerConfig.USER_TOKEN_POLICY_ANONYMOUS)
 				// A plain-text password policy: the test server has no certificate to encrypt one with.
 				.addTokenPolicy(new org.eclipse.milo.opcua.stack.core.types.structured.UserTokenPolicy("username",
