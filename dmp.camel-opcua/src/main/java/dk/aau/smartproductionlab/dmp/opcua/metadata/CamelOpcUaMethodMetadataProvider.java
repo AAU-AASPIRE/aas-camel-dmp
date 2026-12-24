@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiFunction;
 
+import dk.aau.smartproductionlab.dmp.opcua.component.OpcUaConnections;
 import org.apache.camel.CamelContext;
 import org.apache.camel.Endpoint;
 import org.apache.camel.component.milo.client.MiloClientConnection;
@@ -232,17 +233,38 @@ public final class CamelOpcUaMethodMetadataProvider implements OpcUaMethodMetada
 			throw new IllegalArgumentException("Milo command endpoint must configure a method: " + endpointUri);
 		}
 
+		// A read, so it may be made twice: a stale session (the server restarted) fails the first and has the connection
+		// connect anew, which the second waits for. A server that is away was waited for already.
+		try {
+			return readSignature(endpoint, endpointUri);
+		} catch (NotConnected away) {
+			throw away;
+		} catch (IllegalStateException stale) {
+			return readSignature(endpoint, endpointUri);
+		}
+	}
+
+	private static final class NotConnected extends IllegalStateException {
+		private static final long serialVersionUID = 1L;
+		NotConnected(String endpointUri) { super("OPC UA client is not connected: " + endpointUri); }
+	}
+
+	private static MethodSignature readSignature(MiloClientEndpoint endpoint, String endpointUri) {
 		MiloClientConnection connection = endpoint.createConnection();
 		try {
-			OpcUaClient client = connection.getOpcUaClient();
+			OpcUaClient client = OpcUaConnections.awaitClient(connection, OpcUaConnections.MAX_WAIT_MS);
+			if (client == null) throw new NotConnected(endpointUri);
 			// The Method's NodeId, or its AID browse path.
 			var methodId = dk.aau.smartproductionlab.dmp.opcua.component.OpcUaBrowsePaths.resolve(client, endpoint.getMethod());
 			UaMethodNode method = (UaMethodNode) client.getAddressSpace().getNode(methodId);
 			org.eclipse.milo.opcua.stack.core.types.structured.Argument[] inputs = arguments(method.readInputArgumentsAsync());
 			org.eclipse.milo.opcua.stack.core.types.structured.Argument[] outputs = arguments(method.readOutputArgumentsAsync());
 			return new MethodSignature(definitions(inputs), definitions(outputs));
-		} catch (CompletionException e) {
-			throw new IllegalStateException("Unable to read OPC UA method metadata from " + endpointUri, e);
+		} catch (NotConnected away) {
+			throw away;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Interrupted reading OPC UA method metadata from " + endpointUri, e);
 		} catch (Exception e) {
 			throw new IllegalStateException("Unable to read OPC UA method metadata from " + endpointUri, e);
 		} finally {

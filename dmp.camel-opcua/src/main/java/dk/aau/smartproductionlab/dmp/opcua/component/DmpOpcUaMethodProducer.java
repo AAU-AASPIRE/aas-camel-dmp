@@ -83,14 +83,17 @@ public final class DmpOpcUaMethodProducer extends DefaultProducer {
 		Long timeout = exchange.getMessage().getHeader(CALL_TIMEOUT_HEADER, Long.class);
 		long timeoutMs = timeout == null || timeout <= 0 ? DEFAULT_TIMEOUT_MS : timeout;
 		try {
-			var client = connection == null ? null : connection.getOpcUaClient();
+			// Not sent yet: while the connection (re)connects, the Call waits for it (a third of its time, at most 10 s).
+			long started = System.nanoTime();
+			var client = OpcUaConnections.awaitClient(connection, timeoutMs / 3);
 			if (client == null) throw new IllegalStateException("OPC UA client is not connected");
+			long remainingMs = Math.max(1, timeoutMs - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
 			Variant[] arguments = encoded(pending, client);
 			NodeId[] target = target(client);
 			var object = target[0];
 			var method = target[1];
-			CallResponse response = call(client, new CallMethodRequest(object, method, arguments), timeoutMs)
-					.get(timeoutMs, TimeUnit.MILLISECONDS);
+			CallResponse response = call(client, new CallMethodRequest(object, method, arguments), remainingMs)
+					.get(remainingMs, TimeUnit.MILLISECONDS);
 			if (response == null || response.getResults() == null || response.getResults().length != 1)
 				throw new ConnectorInvocationException(ConnectorInvocationException.Category.REMOTE,
 						"METHOD_RESULT_INVALID", "OPC UA Method returned an unreadable result", Map.of());
