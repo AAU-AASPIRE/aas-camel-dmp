@@ -69,7 +69,7 @@ public class MixedSourceFanInTest {
 		server.start();
 		try {
 			String base = "http://127.0.0.1:" + server.getAddress().getPort();
-			Source async = new Source("asyncEvent", "StationState", Endpoint.of("seda:stationUpdates"),
+			Source async = new Source("asyncEvent", "ModuleState", Endpoint.of("seda:moduleUpdates"),
 					Source.Delivery.OBSERVED, 0);
 			Source http = new Source("httpPoll", "Pressure", new HttpPoll(base + "/pressure", HttpRequestOptions.none()),
 					Source.Delivery.READ, 150).withValuePath("$.value");
@@ -101,7 +101,7 @@ public class MixedSourceFanInTest {
 				context.start();
 				var producer = context.createProducerTemplate();
 				try {
-					producer.sendBody("seda:stationUpdates", "RUNNING");
+					producer.sendBody("seda:moduleUpdates", "RUNNING");
 				} finally {
 					producer.stop();
 				}
@@ -115,7 +115,7 @@ public class MixedSourceFanInTest {
 					assertTrue(!captured.isEmpty(), "waiting for all three sources");
 					Map<?, ?> sources = captured.get(0);
 					assertEquals(3, sources.size());
-					assertEquals("RUNNING", sources.get("StationState"));
+					assertEquals("RUNNING", sources.get("ModuleState"));
 					assertEquals(7L, sources.get("Pressure"));
 					assertEquals(19L, sources.get("Temperature"));
 				});

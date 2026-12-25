@@ -69,7 +69,7 @@ class MqttControlEventRouteBuilderTest {
 				"sm-repository/sm-repo/submodels/c2Q/submodelElements/patched"))
 			assertTrue(topics.stream().anyMatch(filter -> MqttTopicFilter.of(filter).matches(MqttTopic.of(repository))), repository);
 		// Telemetry on the same broker is for the data plane's own clients, never the control channel.
-		for (String telemetry : List.of("base/state", "stations/stoppering/PackML/State", "spBv1.0/group/DDATA/edge",
+		for (String telemetry : List.of("base/state", "modules/stoppering/PackML/State", "spBv1.0/group/DDATA/edge",
 				"aas-repository/aas-repo/shells/created"))
 			assertFalse(topics.stream().anyMatch(filter -> MqttTopicFilter.of(filter).matches(MqttTopic.of(telemetry))), telemetry);
 	}

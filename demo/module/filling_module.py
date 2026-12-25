@@ -1,24 +1,24 @@
-"""Simulated IMA dispensing station — OPC UA only.
+"""Simulated IMA dispensing module — OPC UA only.
 
-Its native interface is the OPC UA server that aas-model's ``dispensing_station``
-AID describes (``ns=2;s=Station``):
+Its native interface is the OPC UA server that aas-model's ``dispensing_module``
+AID describes (``ns=2;s=Module``):
 
 ==================  =================  ================================
 Method              InputArguments     OutputArguments
 ==================  =================  ================================
-Station.Occupy      Uuid               Uuid, State, Outcome, TimeStamp
-Station.Release     Uuid               Uuid, State, Outcome, TimeStamp
-Station.Halt        Uuid               (none: Halt only invokes)
-Station.Dispensing  Uuid, Volume (ml)  Uuid, State, Outcome, TimeStamp
+Module.Occupy      Uuid               Uuid, State, Outcome, TimeStamp
+Module.Release     Uuid               Uuid, State, Outcome, TimeStamp
+Module.Halt        Uuid               (none: Halt only invokes)
+Module.Dispensing  Uuid, Volume (ml)  Uuid, State, Outcome, TimeStamp
 ==================  =================  ================================
 
-Variables: ``Station.State`` (PackML), ``Station.ProcessQueue`` (occupation
-queue) and ``Station.Weight`` (g), which follows the fill at 10 Hz while
+Variables: ``Module.State`` (PackML), ``Module.ProcessQueue`` (occupation
+queue) and ``Module.Weight`` (g), which follows the fill at 10 Hz while
 Dispensing runs. A Method returns when its skill has finished. As over MQTT,
-Dispensing runs for the Uuid that occupies the station.
+Dispensing runs for the Uuid that occupies the module.
 
-MQTT is used only to publish the station's description to the registration
-service: the ``dispensing_station`` Resource, with the AID base set to where this
+MQTT is used only to publish the module's description to the registration
+service: the ``dispensing_module`` Resource, with the AID base set to where this
 server is reachable (``OPCUA_ADVERTISED_ENDPOINT``).
 """
 
@@ -32,15 +32,15 @@ import time
 from asyncua import ua
 
 from packml_runtime.mqtt import Proxy
-from packml_runtime.opcua_server import COMMAND_ARGUMENTS, StationOpcuaServer, packml_skill_handler
+from packml_runtime.opcua_server import COMMAND_ARGUMENTS, ModuleOpcuaServer, packml_skill_handler
 from packml_runtime.simulator import PackMLStateMachine
-from simple_station import BROKER_ADDRESS, BROKER_PORT, load_resource
+from simple_module import BROKER_ADDRESS, BROKER_PORT, load_resource
 
 # Halt only invokes, as the resource describes it: its Method has no OutputArguments.
 INVOKE_ONLY_SKILLS = ("Halt",)
 OPCUA_ENDPOINT = os.getenv("OPCUA_ENDPOINT", "opc.tcp://0.0.0.0:4840/dispensing/")
 OPCUA_ADVERTISED_ENDPOINT = os.getenv(
-    "OPCUA_ADVERTISED_ENDPOINT", "opc.tcp://dispensing-station:4840/dispensing/")
+    "OPCUA_ADVERTISED_ENDPOINT", "opc.tcp://dispensing-module:4840/dispensing/")
 
 FLOW_RATE_ML_S = 1.0
 DENSITY_G_ML = 1.0
@@ -77,7 +77,7 @@ def main():
         return dispense, volume
 
     handler = None
-    server = StationOpcuaServer(
+    server = ModuleOpcuaServer(
         endpoint=OPCUA_ENDPOINT,
         skills={
             "Halt": COMMAND_ARGUMENTS,
@@ -93,7 +93,7 @@ def main():
     server.start()
     signal.signal(signal.SIGUSR2, lambda signum, frame: server.request_task_stack_dump())
 
-    resource = load_resource("DispensingStationAAS", "InterfaceTemplateForOPCUA", OPCUA_ADVERTISED_ENDPOINT)
+    resource = load_resource("DispensingModuleAAS", "InterfaceTemplateForOPCUA", OPCUA_ADVERTISED_ENDPOINT)
 
     proxy = Proxy(BROKER_ADDRESS, BROKER_PORT, "DispensingProxy", [])
     machine = PackMLStateMachine(None, proxy, None, state_sink=server, resource=resource)

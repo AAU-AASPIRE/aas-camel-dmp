@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
  * The reply leg must honour the declared types exactly as the request leg does.
  *
  * <p>The request leg already stringifies a correlation Uuid before it reaches
- * the device (native stations validate {@code Uuid} against a string schema),
+ * the device (native modules validate {@code Uuid} against a string schema),
  * so the reply leg has to agree: a device echoing {@code "1"} for a
  * {@code xs:string} Uuid must get {@code "1"} back, not {@code 1.0}.
  */
@@ -68,7 +68,7 @@ class OperationReplyProcessorTest {
 
 	@Test
 	void aNumericLookingUuidComesBackAsAString() {
-		// what the station actually sends back after a stringified Uuid
+		// what the module actually sends back after a stringified Uuid
 		Exchange exchange = exchangeWith(outputs(Map.of("State", "SUCCESS", "Uuid", "1",
 				"TimeStamp", "2026-09-30T07:43:32.365Z")));
 

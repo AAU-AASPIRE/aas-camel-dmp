@@ -35,7 +35,7 @@ import com.google.gson.JsonParser;
 /**
  * The models aas-model authors, as the DMP reads and compiles them. The fixtures are generated
  * by {@code fixtures/contracts.py} with aas-model: synthetic cases, one protocol or mapping
- * form each, and two of the lab's stations as examples. A changed outcome after regenerating is a
+ * form each, and two of the lab's modules as examples. A changed outcome after regenerating is a
  * change in aas-model or in the DMP, to be reviewed.
  *
  * <p>With {@code -Ddmp.contracts.dir=DIR} the cases are read from that directory instead: the
@@ -113,12 +113,12 @@ public class RawModelContractFixtureTest {
 		assertTrue(unexpected.isEmpty(), "outcomes differ from the manifest:\n" + String.join("\n", unexpected));
 	}
 
-	/** Without InfluxDB a station's series sinks do not compile; each issue names the endpoint it is on. */
+	/** Without InfluxDB a module's series sinks do not compile; each issue names the endpoint it is on. */
 	@Test
 	public void issuesNameTheirEndpointIncludingResponseSinks() throws Exception {
 		try (var repository = new FakeAasRepository("")) {
 			var client = new AasRepositoryClient(repository.uri(), Duration.ofSeconds(1), Duration.ofSeconds(1), 10, 2, null);
-			JsonObject fixture = cases().stream().filter(c -> c.get("name").getAsString().equals("station-dispensingStation"))
+			JsonObject fixture = cases().stream().filter(c -> c.get("name").getAsString().equals("module-dispensingModule"))
 					.findFirst().orElseThrow();
 			var plan = plan(fixture, repository, client);
 			assertEquals(AasRepositoryClient.Status.FOUND, plan.status());

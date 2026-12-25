@@ -15,12 +15,12 @@ import org.junit.jupiter.api.Test;
 class DmpCredentialsTest {
 	private static final DmpCredentials CREDENTIALS = DmpCredentials.parse("""
 			{"endpoints": {"mqtt://Broker": {"username": "dmp", "password": "s3cret"}},
-			 "schemes": {"urn:aid#interface_mqtt/basic_sc": {"username": "station", "password": "other"}}}""");
+			 "schemes": {"urn:aid#interface_mqtt/basic_sc": {"username": "module", "password": "other"}}}""");
 
 	@Test
 	void anEndpointMatchesWithItsDefaultPortAndASchemeReferenceOverridesIt() {
 		assertEquals("dmp", CREDENTIALS.find("urn:aid#interface_mqtt/other_sc", URI.create("mqtt://broker:1883/site/")).orElseThrow().username());
-		assertEquals("station", CREDENTIALS.find("urn:aid#interface_mqtt/basic_sc", URI.create("mqtt://broker:1883")).orElseThrow().username());
+		assertEquals("module", CREDENTIALS.find("urn:aid#interface_mqtt/basic_sc", URI.create("mqtt://broker:1883")).orElseThrow().username());
 		assertTrue(CREDENTIALS.find(null, URI.create("mqtt://broker:1884")).isEmpty());
 	}
 

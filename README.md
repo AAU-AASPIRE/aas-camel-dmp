@@ -21,7 +21,7 @@ Built on Java 25, Camel 4 and Eclipse AAS4J. Tested with Eclipse BaSyx v2.
 
 ## Quickstart
 
-[`demo/`](demo/) runs a simulated filling station (an IMA dispensing station
+[`demo/`](demo/) runs a simulated filling module (an IMA dispensing module
 with an OPC UA server) and its AAS on BaSyx, connected by the DMP:
 
 ```bash
@@ -36,7 +36,7 @@ cd demo && docker compose up --build
 | DMP mapping status | http://localhost:8080/management/status |
 | InfluxDB (weight and state, written by the DMP) | http://localhost:8086, user `demo`, password `demo-password`, bucket `ap2030` |
 
-The station's AAS ([`demo/aas/filling-station.json`](demo/aas/filling-station.json))
+The module's AAS ([`demo/aas/filling-module.json`](demo/aas/filling-module.json))
 is generated with aas-model by `fixtures/demo.py`. Edit its AIMC, for example a
 Lua transformation, and the DMP recompiles that mapping from the change event.
 

@@ -8,7 +8,7 @@ from .mqtt import Proxy, Publisher, ResponseAsync, Topic
 
 
 class Replies:
-    """Stands in for a command's MQTT reply topic when the station's native
+    """Stands in for a command's MQTT reply topic when the module's native
     interface is not MQTT: hands the terminal reply (State SUCCESS/FAILURE)
     of a command to whoever awaits its Uuid. Progress acks are dropped."""
 
@@ -72,13 +72,13 @@ class PackMLStateMachine:
     """PackML state machine with an occupation queue.
 
     By default its native surface is MQTT under ``base_topic`` (CMD/Halt,
-    CMD/Occupy, CMD/Release, CMD/State, DATA/State). A station whose native interface is
+    CMD/Occupy, CMD/Release, CMD/State, DATA/State). A module whose native interface is
     another protocol passes ``state_sink`` instead (``publish(state_message,
     client, retain)``, e.g. the OPC UA server's): then no MQTT topic is
     registered and the Occupy/Release replies go to :class:`Replies`.
 
     Registration publishes ``resource``, the exported aas-model Resource as a
-    dict (simulated_stations/resources).
+    dict (simulated_modules/resources).
     """
 
     def __init__(self,  base_topic, client: Proxy, properties, resource, custom_handlers=None, enable_occupation: bool = True, auto_execute: bool = False, state_sink=None):
@@ -117,7 +117,7 @@ class PackMLStateMachine:
         self.pending_execute_payloads = {}
 
         if state_sink is not None:
-            # Not an MQTT station: its own binding invokes Occupy/Release and
+            # Not an MQTT module: its own binding invokes Occupy/Release and
             # awaits their replies; the state goes to the binding's sink.
             self.register_topic = Replies()
             self.unregister_topic = Replies()
@@ -127,7 +127,7 @@ class PackMLStateMachine:
 
         self.publish_state()
         
-        # Auto-transition to EXECUTE for service-type stations (no occupation needed)
+        # Auto-transition to EXECUTE for service-type modules (no occupation needed)
         if self.auto_execute:
             self.state = PackMLState.EXECUTE
             self.publish_state()
@@ -135,7 +135,7 @@ class PackMLStateMachine:
 
     def _register_mqtt_surface(self, client):
         # Occupation topics: ALWAYS subscribed — the Occupy/Release skills exist on
-        # the station's surface in every mode, and delegating callers need the
+        # the module's surface in every mode, and delegating callers need the
         # terminal replies. `enable_occupation` only decides whether the
         # registration QUEUES an occupation entry (register_callback answers
         # SUCCESS immediately in service mode).
@@ -175,7 +175,7 @@ class PackMLStateMachine:
 
         self.state_topic = Publisher(
             self.base_topic+"/DATA/State",
-            "./MQTTSchemas/stationState.schema.json",
+            "./MQTTSchemas/moduleState.schema.json",
             2
         )
         
@@ -475,7 +475,7 @@ class PackMLStateMachine:
             self.Uuid = self.uuids[0] if self.uuids else None
             self.publish_state()
 
-            # Keep service stations ready to accept commands.
+            # Keep service modules ready to accept commands.
             if self.state != PackMLState.EXECUTE:
                 self.state = PackMLState.EXECUTE
                 self.publish_state()

@@ -6,7 +6,7 @@ serialized the way registration publishes it; the JSON files are never edited by
 their hashes).
 
 The checked-in fixtures are the DMP's own regression inputs: the synthetic cases (one protocol or mapping form each)
-and two of the lab's resources as examples of a whole station (``stoppering``, ``station-dispensingStation``, which
+and two of the lab's resources as examples of a whole module (``stoppering``, ``module-dispensingModule``, which
 the DMP's feature tests read). They follow the aas-model commit pinned in pyproject.toml and are regenerated only
 when the DMP's reading of the models changes, not with every aas-model change:
 
@@ -38,7 +38,6 @@ from basyx.aas import model
 from aas_model.builder import build_from_model
 from aas_model.constants import INFLUX_ORG, INFLUX_ORIGIN, STATE_STORE_ORIGIN
 from aas_model.json_schema_aid import datapoint_from_schema
-from aas_model.resource_instances import RESOURCE_FACTORIES
 from aas_model.resource_template.references import operation_ref
 from aas_model.submodel_templates.aid import (
     AdditionalResponse, AdditionalResponseSchema, AdditionalResponseSuccess, AdditionalResponses, DmpActionInput,
@@ -52,6 +51,7 @@ from aas_pydantic import Key, ModelReference
 from aas_model.submodel_templates import Aimc, AimcMappingConfiguration
 from aas_pydantic.submodel_templates.asset_interfaces_mapping_configuration import SinksItem, SourcesItem
 
+from catalog import RESOURCES
 from serialize import authored, store_json
 
 OUTPUT = Path(__file__).resolve().parent.parent / "dmp.component/src/test/resources/runtime-model-contracts"
@@ -62,8 +62,8 @@ CONTEXT = {"aas_id": "contractAAS", "aas_id_short": "contract"}
 AIMC_SEMANTIC = "https://admin-shell.io/idta/AssetInterfacesMappingConfiguration/2/0/Submodel"
 AID_SEMANTIC_PREFIX = "https://admin-shell.io/idta/AssetInterfacesDescription/"
 SKILLS_SEMANTIC = "https://smartproductionlab.aau.dk/ARSO/Skills/1/0/Submodel"
-# The resources the checked-in fixtures carry as examples of a whole station; --catalog writes every one.
-EXAMPLE_STATIONS = ("stopperingStation", "dispensingStation")
+# The resources the checked-in fixtures carry as examples of a whole module; --catalog writes every one.
+EXAMPLE_MODULES = ("stopperingModule", "dispensingModule")
 
 
 def _submodel_json(submodel: model.Submodel) -> dict:
@@ -475,7 +475,7 @@ def synthetic_cases():
 
 
 # --------------------------------------------------------------------------- #
-# Station cases: the resources as registration builds them
+# Module cases: the resources as registration builds them
 # --------------------------------------------------------------------------- #
 def _semantic(submodel: dict) -> str:
     keys = (submodel.get("semanticId") or {}).get("keys") or [{}]
@@ -500,15 +500,15 @@ def _referenced_submodels(aimc: dict) -> list[str]:
     return ids
 
 
-def station_cases(catalog: bool = False):
+def module_cases(catalog: bool = False):
     """The resources of aas-model's catalog as registration builds them: every one with ``catalog``, else the
-    examples (EXAMPLE_STATIONS)."""
-    for factory_name, factory in RESOURCE_FACTORIES.items():
-        if not catalog and factory_name not in EXAMPLE_STATIONS:
+    examples (EXAMPLE_MODULES)."""
+    for factory_name, factory in RESOURCES.items():
+        if not catalog and factory_name not in EXAMPLE_MODULES:
             continue
         if factory_name in ("planarShuttle2", "planarShuttle3"):
             continue  # the same model as planarShuttle1
-        name = "stoppering" if factory_name == "stopperingStation" else f"station-{factory_name}"
+        name = "stoppering" if factory_name == "stopperingModule" else f"module-{factory_name}"
         resource = factory()
         submodels = store_json(*build_from_model(resource))["submodels"]
         aimc = next((s for s in submodels if _semantic(s) == AIMC_SEMANTIC), None)
@@ -583,7 +583,7 @@ def generate(root: Path, catalog: bool = False) -> None:
     for name, aimc, aid, dependencies, compiles, description in synthetic_cases():
         emit(name, _submodel_json(authored(aimc, AIMC_ID)), _submodel_json(authored(aid, AID_ID)), dependencies,
              CONTEXT, compiles, description)
-    for name, aimc, aid, dependencies, context, description in station_cases(catalog):
+    for name, aimc, aid, dependencies, context, description in module_cases(catalog):
         emit(name, aimc, aid, dependencies, context, True, description)
 
     manifest = {"formatVersion": 2,

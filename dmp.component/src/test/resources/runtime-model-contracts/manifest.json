@@ -216,35 +216,35 @@
   },
   {
    "name": "stoppering",
-   "description": "the stopperingStation resource of aas-model",
+   "description": "the stopperingModule resource of aas-model",
    "aimc": "stoppering/aimc.json",
    "aid": "stoppering/aid.json",
    "expected": "stoppering/expected.json",
    "dependencies": [
     {
-     "id": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Variables",
+     "id": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Variables",
      "path": "dependencies/0.json"
     },
     {
-     "id": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills",
+     "id": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills",
      "path": "dependencies/1.json"
     }
    ],
    "compiles": true
   },
   {
-   "name": "station-dispensingStation",
-   "description": "the dispensingStation resource of aas-model",
-   "aimc": "station-dispensingStation/aimc.json",
-   "aid": "station-dispensingStation/aid.json",
-   "expected": "station-dispensingStation/expected.json",
+   "name": "module-dispensingModule",
+   "description": "the dispensingModule resource of aas-model",
+   "aimc": "module-dispensingModule/aimc.json",
+   "aid": "module-dispensingModule/aid.json",
+   "expected": "module-dispensingModule/expected.json",
    "dependencies": [
     {
-     "id": "https://smartproductionlab.aau.dk/aas/DispensingStationAAS/submodels/Variables",
+     "id": "https://smartproductionlab.aau.dk/aas/DispensingModuleAAS/submodels/Variables",
      "path": "dependencies/0.json"
     },
     {
-     "id": "https://smartproductionlab.aau.dk/aas/DispensingStationAAS/submodels/Skills",
+     "id": "https://smartproductionlab.aau.dk/aas/DispensingModuleAAS/submodels/Skills",
      "path": "dependencies/1.json"
     }
    ],
@@ -400,6 +400,26 @@
    "byteLength": 383,
    "sha256": "bb32dc9d5396cf176840385de64c4df0667d1d4f006623c30d74ca4b9ad20bf6"
   },
+  "module-dispensingModule/aid.json": {
+   "byteLength": 131679,
+   "sha256": "e07d2079fc571ddf9cfaed07b83585b1166cf673042b541649c0446f27f02be0"
+  },
+  "module-dispensingModule/aimc.json": {
+   "byteLength": 125378,
+   "sha256": "1ee5e2420d5b87062ff4f7f7ddee4d4f36ac41fb4402e19e26da3da2bf6e0c2e"
+  },
+  "module-dispensingModule/dependencies/0.json": {
+   "byteLength": 39635,
+   "sha256": "3b2bd093c8f8bb4a442201c3d4b3b7699e6c6021d054134a862ca990f9167aef"
+  },
+  "module-dispensingModule/dependencies/1.json": {
+   "byteLength": 18704,
+   "sha256": "a14518b3902bded3e59a1f572c1f08ef1dbfa9d709f84d722fc6153f4163be46"
+  },
+  "module-dispensingModule/expected.json": {
+   "byteLength": 1066,
+   "sha256": "541fed00943109b14008a0328b4ce7559641c8d6eab33da9d6f21fc4b4acf3ea"
+  },
   "opcua-method/aid.json": {
    "byteLength": 13030,
    "sha256": "e920f47a98beb8b8ca4f39e8744c6f5984c4c7ed48017c3cffec524ef6fed58c"
@@ -480,45 +500,25 @@
    "byteLength": 396,
    "sha256": "fe13710f7f83220928e1799665cf5857192c2c27c93ec8ccb751379943073b2d"
   },
-  "station-dispensingStation/aid.json": {
-   "byteLength": 131697,
-   "sha256": "34a9b9697ae4985dade25ed6cac1921f76832552b94796828507b66979e648ce"
-  },
-  "station-dispensingStation/aimc.json": {
-   "byteLength": 125411,
-   "sha256": "8ccec77f210330d5de12dc6b9be66bcfae5034ac1778ded057d46529d0e46e25"
-  },
-  "station-dispensingStation/dependencies/0.json": {
-   "byteLength": 39651,
-   "sha256": "0296ce5917d24a71302f34643dbfcbec97049de8ba12df05a8a29ed64b1125a6"
-  },
-  "station-dispensingStation/dependencies/1.json": {
-   "byteLength": 18713,
-   "sha256": "6499ba3e1435d9b9ae494a6429f4d5df2baaa5ccbc9614f44234e2f96bdde988"
-  },
-  "station-dispensingStation/expected.json": {
-   "byteLength": 1068,
-   "sha256": "4327147a7e3b8825fbf26603c9a1bbc4a1df7a525055913088a192359ad0f67a"
-  },
   "stoppering/aid.json": {
-   "byteLength": 129593,
-   "sha256": "113fae3ef516e73bd8a53a3a02ae4c4210ed5119c71efb4e9a0ce1a52c73116a"
+   "byteLength": 129584,
+   "sha256": "12296ab7eb6fe56fb1d2bb5187d11ce849c68f4747b8638ecca82cd959731757"
   },
   "stoppering/aimc.json": {
-   "byteLength": 97800,
-   "sha256": "a5c9b9d5686072b63a0f123c3cbff63be4434caae243e6e90627e0f032929593"
+   "byteLength": 97767,
+   "sha256": "0091ace3ceb72457c18c7c6dee0629dbab64dab90f9501b38a1609310fa75e9f"
   },
   "stoppering/dependencies/0.json": {
-   "byteLength": 31635,
-   "sha256": "e6e860d9f46491916b1b0cc84b725345f43cb3f8f1e06d6202ea680c65f91b3c"
+   "byteLength": 31621,
+   "sha256": "49e401486c203ab27a93d12fc8be8c981e094a17c33bf715535eff42a8d620a2"
   },
   "stoppering/dependencies/1.json": {
-   "byteLength": 17258,
-   "sha256": "ca3f327df1c25783f1df59e4a7f977ddc5b8ecd9c2132c8b9f834e94d0fa7fd7"
+   "byteLength": 17249,
+   "sha256": "c5ecacd491f4a41e4cad1c09b04e6f98125bba59f6bb5e677bd8a4f75dcccdef"
   },
   "stoppering/expected.json": {
-   "byteLength": 920,
-   "sha256": "6e6fd45ef4555ff3fcd4f06d9f88e6ab36cd8ea80e2248f1f85268472f70e9d8"
+   "byteLength": 917,
+   "sha256": "b9e8a81207eaaca870266f607b4e0b6c31137efbf4c8157e18a047cbd71eb9a8"
   },
   "td-data-schemas/aid.json": {
    "byteLength": 63754,

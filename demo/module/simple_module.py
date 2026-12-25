@@ -9,7 +9,7 @@ from packml_runtime.simulator import PackMLStateMachine
 BROKER_ADDRESS = os.getenv("MQTT_BROKER", "hivemq-broker")
 BROKER_PORT = int(os.getenv("MQTT_PORT", "1883"))
 
-# The Resource aas-model authors for the station (fixtures/demo.py).
+# The Resource aas-model authors for the module (fixtures/demo.py).
 RESOURCES = Path(__file__).resolve().parent
 
 
@@ -24,20 +24,20 @@ def load_resource(id_short: str, interface: str, base: str) -> dict:
 
 def mqtt_resource(id_short: str, base_topic: str) -> dict:
     """The exported Resource ``id_short``, its MQTT base set to the broker
-    and topic this station serves (the AID base the DMP connects to)."""
+    and topic this module serves (the AID base the DMP connects to)."""
     return load_resource(id_short, "InterfaceTemplateForMQTT",
                          f"mqtt://{BROKER_ADDRESS}:{BROKER_PORT}/{base_topic}/")
 
 
-def run_simple_station(
+def run_simple_module(
     *,
     base_topic: str,
-    station_name: str,
+    module_name: str,
     command_label: str,
     resource: str,
     process_function,
 ):
-    """Run a single-command PackML station using shared runtime components."""
+    """Run a single-command PackML module using shared runtime components."""
 
     proxy = None
     state_machine = None
@@ -46,7 +46,7 @@ def run_simple_station(
         try:
             state_machine.execute_command(message, command_topic, process_function)
         except Exception as exc:
-            print(f"Error in {station_name} callback: {exc}")
+            print(f"Error in {module_name} callback: {exc}")
 
     command_topic = ResponseAsync(
         f"{base_topic}/DATA/{command_label}",
@@ -60,7 +60,7 @@ def run_simple_station(
     proxy = Proxy(
         BROKER_ADDRESS,
         BROKER_PORT,
-        f"{station_name}Proxy",
+        f"{module_name}Proxy",
         [command_topic],
     )
 

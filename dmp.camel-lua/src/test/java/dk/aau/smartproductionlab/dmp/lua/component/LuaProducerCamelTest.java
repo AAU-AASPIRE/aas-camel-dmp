@@ -92,11 +92,11 @@ class LuaProducerCamelTest extends CamelTestSupport {
 
 		template.send("direct:start", exchange -> {
 			exchange.getMessage().setBody(Map.of("Result", Map.of("ok", true)));
-			exchange.setProperty(dk.aau.smartproductionlab.dmp.core.util.TransformerMeta.REQUEST_SOURCES, Map.of("Target", Map.of("id", "station-3")));
+			exchange.setProperty(dk.aau.smartproductionlab.dmp.core.util.TransformerMeta.REQUEST_SOURCES, Map.of("Target", Map.of("id", "module-3")));
 		});
 		template.sendBody("direct:start", Map.of("Result", Map.of("ok", true)));
 		var exchanges = getMockEndpoint("mock:result").getExchanges();
-		assertEquals(Map.of("Done", true, "At", "station-3"), exchanges.get(0).getMessage().getBody(Map.class));
+		assertEquals(Map.of("Done", true, "At", "module-3"), exchanges.get(0).getMessage().getBody(Map.class));
 		assertEquals(Map.of("Done", true), exchanges.get(1).getMessage().getBody(Map.class));
 	}
 
@@ -126,7 +126,7 @@ class LuaProducerCamelTest extends CamelTestSupport {
 		Path blob = tempDir.resolve("coarse.lua");
 		Files.writeString(blob, """
 				function aimc_main(sources)
-				    local st = sources.StationState or {}
+				    local st = sources.ModuleState or {}
 				    local state = st.State  -- in-blob drill-down (coarse)
 				    local mode  = (st.ProcessQueue or {}).mode
 				    return { State = state, Mode = mode }
@@ -138,7 +138,7 @@ class LuaProducerCamelTest extends CamelTestSupport {
 		addRoute(uri);
 		context.start();
 
-		template.sendBody("direct:start", Map.of("StationState", Map.of("State", "EXECUTE",
+		template.sendBody("direct:start", Map.of("ModuleState", Map.of("State", "EXECUTE",
 				"ProcessQueue", Map.of("mode", "AUTO"))));
 		Map<?, ?> result = getMockEndpoint("mock:result").getExchanges().get(0)
 				.getMessage().getBody(Map.class);

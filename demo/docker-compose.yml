@@ -1,10 +1,10 @@
-# A simulated filling station with its AAS, served by BaSyx and connected by the DMP.
+# A simulated filling module with its AAS, served by BaSyx and connected by the DMP.
 #
 #   docker compose up --build
 #
-# BaSyx loads the station's AAS (aas/filling-station.json) at startup. The DMP
-# reads its AIMC, connects to the station's OPC UA server, writes the station's
-# state and weight to InfluxDB, and serves the station's skills (Occupy,
+# BaSyx loads the module's AAS (aas/filling-module.json) at startup. The DMP
+# reads its AIMC, connects to the module's OPC UA server, writes the module's
+# state and weight to InfluxDB, and serves the module's skills (Occupy,
 # Dispensing, Release, Halt) as AAS Operations that BaSyx delegates to it.
 
 name: aas-camel-dmp-demo
@@ -62,18 +62,18 @@ services:
       influxdb:
         condition: service_healthy
 
-  filling-station:
-    build: station
+  filling-module:
+    build: module
     environment:
       - MQTT_BROKER=mosquitto
-      - OPCUA_ADVERTISED_ENDPOINT=opc.tcp://filling-station:4840/dispensing/
+      - OPCUA_ADVERTISED_ENDPOINT=opc.tcp://filling-module:4840/dispensing/
     ports:
       - "127.0.0.1:4840:4840"
     depends_on:
       mosquitto:
         condition: service_healthy
 
-  # The station's TimeSeries segments (org and bucket as its AAS names them).
+  # The module's TimeSeries segments (org and bucket as its AAS names them).
   influxdb:
     image: influxdb:2.7.12@sha256:b8d940ca9376f85118260f5b6bd236b8a00b1749c3350c5578d4cde8e27f31f2
     environment:

@@ -30,16 +30,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A Sink on a TimeSeries LinkedSegment, compiled through discovery from the Variables and Parameters submodels
- * aas-model generates ({@code timeseries/*.json}): one series {@code State.Station} with fields PackMLState, Count,
- * Position.X and a reference to {@code Parameters/Location} (x, y), owned by {@code dispensingStation}.
+ * aas-model generates ({@code timeseries/*.json}): one series {@code State.Module} with fields PackMLState, Count,
+ * Position.X and a reference to {@code Parameters/Location} (x, y), owned by {@code dispensingModule}.
  */
 class TimeSeriesDiscoveryTest {
-	private static final String VARIABLES = "https://smartproductionlab.aau.dk/aas/dispensingStation/submodels/Variables";
-	private static final String PARAMETERS = "https://smartproductionlab.aau.dk/aas/dispensingStation/submodels/Parameters";
+	private static final String VARIABLES = "https://smartproductionlab.aau.dk/aas/dispensingModule/submodels/Variables";
+	private static final String PARAMETERS = "https://smartproductionlab.aau.dk/aas/dispensingModule/submodels/Parameters";
 	private static final String SKILLS = "urn:fixture/submodels/Skills";
 	private static final String AIMC_ID = "urn:fixture/submodels/AIMC";
 	private static final String DATA_ID = "urn:fixture/submodels/Data";
-	private static final String SEGMENT = "State.Station.Segments.Live";
+	private static final String SEGMENT = "State.Module.Segments.Live";
 	private static final InfluxSettings INFLUX = new InfluxSettings(URI.create("http://influxdb:8086"), "ap2030", "token");
 	/** An InfluxDB endpoint binds nothing; a URI is resolved without a bundle. */
 	private static final BundleResources RESOURCES = new BundleResources() {
@@ -54,16 +54,16 @@ class TimeSeriesDiscoveryTest {
 			Sink sink = influxSink(bundle);
 			var target = (InfluxDb2Endpoint) sink.endpoint();
 			assertEquals("Live", sink.sinkId());
-			assertEquals("station_state", target.measurement());
+			assertEquals("module_state", target.measurement());
 			assertEquals("ap2030", target.bucket());
-			assertEquals(Map.of("asset", "dispensingStation"), target.tags());
+			assertEquals(Map.of("asset", "dispensingModule"), target.tags());
 			assertEquals(List.of(new RecordColumn("PackMLState", "xs:string"), new RecordColumn("Count", "xs:long"),
 					new RecordColumn("Position.X", "xs:double"), new RecordColumn("Location.x", "xs:double"),
 					new RecordColumn("Location.y", "xs:double")), target.columns(), "a reference counts as if declared inline");
 			String uri = target.uri(RESOURCES);
-			assertTrue(uri.startsWith("dmp-influxdb2:station_state?"), uri);
+			assertTrue(uri.startsWith("dmp-influxdb2:module_state?"), uri);
 			assertFalse(uri.contains("token"));
-			assertTrue(bundle.desired().dependencies().contains(new MappingPlanCompiler.Dependency("series", VARIABLES, "State.Station")),
+			assertTrue(bundle.desired().dependencies().contains(new MappingPlanCompiler.Dependency("series", VARIABLES, "State.Module")),
 					bundle.desired().dependencies().toString());
 			assertTrue(bundle.desired().dependencies().contains(new MappingPlanCompiler.Dependency("submodel", PARAMETERS, "Location")),
 					"the referenced element is part of the row shape: " + bundle.desired().dependencies());
@@ -75,8 +75,8 @@ class TimeSeriesDiscoveryTest {
 		try (var repository = fixture(variables())) {
 			var discovery = discovery(repository, INFLUX);
 			discovery.scan();
-			assertTrue(relevant(discovery, "State.Station.Metadata.Record.Count"), "the Record is the row shape");
-			assertTrue(relevant(discovery, "State.Station.Segments.Live.InfluxDb2Target.Measurement"));
+			assertTrue(relevant(discovery, "State.Module.Metadata.Record.Count"), "the Record is the row shape");
+			assertTrue(relevant(discovery, "State.Module.Segments.Live.InfluxDb2Target.Measurement"));
 			assertFalse(relevant(discovery, "Measurements.Weight"));
 			assertTrue(discovery.relevant(AasControlEvent.parse("{\"type\":\"SME_CREATED\",\"id\":\"" + PARAMETERS
 					+ "\",\"smElementPath\":\"Location.z\"}")), "a new member of a referenced element changes the row");
@@ -169,8 +169,8 @@ class TimeSeriesDiscoveryTest {
 			assertEquals("State", source.sourceId());
 			assertEquals(2000, source.pollingIntervalMs());
 			assertTrue(source.read());
-			assertEquals("station_state", ((InfluxDb2Endpoint) source.endpoint()).measurement());
-			assertEquals(Map.of("asset", "dispensingStation"), ((InfluxDb2Endpoint) source.endpoint()).tags());
+			assertEquals("module_state", ((InfluxDb2Endpoint) source.endpoint()).measurement());
+			assertEquals(Map.of("asset", "dispensingModule"), ((InfluxDb2Endpoint) source.endpoint()).tags());
 		}
 	}
 
@@ -260,7 +260,7 @@ class TimeSeriesDiscoveryTest {
 	private static String writeMode(String variables, String mode) {
 		var model = com.google.gson.JsonParser.parseString(variables).getAsJsonObject();
 		var live = child(child(child(child(model.getAsJsonArray("submodelElements"), "State").getAsJsonArray("value"),
-				"Station").getAsJsonArray("value"), "Segments").getAsJsonArray("value"), "Live").getAsJsonArray("value");
+				"Module").getAsJsonArray("value"), "Segments").getAsJsonArray("value"), "Live").getAsJsonArray("value");
 		child(live, "InfluxDb2Target").getAsJsonArray("value").add(com.google.gson.JsonParser.parseString(
 				"{\"modelType\":\"Property\",\"idShort\":\"WriteMode\",\"valueType\":\"xs:string\",\"value\":\"" + mode
 				+ "\",\"semanticId\":{\"type\":\"ExternalReference\",\"keys\":[{\"type\":\"GlobalReference\",\"value\":\""
@@ -272,7 +272,7 @@ class TimeSeriesDiscoveryTest {
 	private static String segment(String variables, String state, String start, String end) {
 		var model = com.google.gson.JsonParser.parseString(variables).getAsJsonObject();
 		var live = child(child(child(child(model.getAsJsonArray("submodelElements"), "State").getAsJsonArray("value"),
-				"Station").getAsJsonArray("value"), "Segments").getAsJsonArray("value"), "Live").getAsJsonArray("value");
+				"Module").getAsJsonArray("value"), "Segments").getAsJsonArray("value"), "Live").getAsJsonArray("value");
 		for (var element : live) {
 			var object = element.getAsJsonObject();
 			if ("State".equals(object.get("idShort").getAsString())) object.addProperty("value", state);
@@ -304,7 +304,7 @@ class TimeSeriesDiscoveryTest {
 	private static String reference(String variables, String idShort, String submodel, String... typedPath) {
 		var model = com.google.gson.JsonParser.parseString(variables).getAsJsonObject();
 		var record = child(child(child(child(model.getAsJsonArray("submodelElements"), "State").getAsJsonArray("value"),
-				"Station").getAsJsonArray("value"), "Metadata").getAsJsonArray("value"), "Record").getAsJsonArray("value");
+				"Module").getAsJsonArray("value"), "Metadata").getAsJsonArray("value"), "Record").getAsJsonArray("value");
 		StringBuilder keys = new StringBuilder(key("Submodel", submodel));
 		for (String typed : typedPath) keys.append(',').append(key(typed.split(":")[0], typed.split(":")[1]));
 		record.add(com.google.gson.JsonParser.parseString("{\"modelType\":\"ReferenceElement\",\"idShort\":\"" + idShort
@@ -318,7 +318,7 @@ class TimeSeriesDiscoveryTest {
 	private static String entries(String variables, String... elements) {
 		var model = com.google.gson.JsonParser.parseString(variables).getAsJsonObject();
 		var record = child(child(child(child(model.getAsJsonArray("submodelElements"), "State").getAsJsonArray("value"),
-				"Station").getAsJsonArray("value"), "Metadata").getAsJsonArray("value"), "Record").getAsJsonArray("value");
+				"Module").getAsJsonArray("value"), "Metadata").getAsJsonArray("value"), "Record").getAsJsonArray("value");
 		for (String element : elements) record.add(com.google.gson.JsonParser.parseString(element));
 		return model.toString();
 	}

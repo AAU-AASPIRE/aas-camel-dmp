@@ -142,8 +142,8 @@ class MappingReconciliationServiceTest {
 	@Test
 	void aTimeSeriesFieldWithConflictingTypesHoldsBackEveryMappingInvolved() {
 		Runtime runtime = new Runtime();
-		var longs = seriesCandidate("urn:aimc:a", "bundle-a", "station_state", "xs:long");
-		var doubles = seriesCandidate("urn:aimc:b", "bundle-b", "station_state", "xs:double");
+		var longs = seriesCandidate("urn:aimc:a", "bundle-a", "module_state", "xs:long");
+		var doubles = seriesCandidate("urn:aimc:b", "bundle-b", "module_state", "xs:double");
 		var service = service(runtime, () -> scan(longs, doubles));
 		runtime.startComponent();
 		try {
@@ -154,7 +154,7 @@ class MappingReconciliationServiceTest {
 			assertNull(runtime.managedBundle("bundle-a"));
 			var diagnostic = report.mappings().stream().filter(status -> status.key().aimcId().equals("urn:aimc:a"))
 					.findFirst().orElseThrow().diagnostics().get(0);
-			assertTrue(diagnostic.message().contains("station_state/Count is INTEGER (xs:long) here, but FLOAT (xs:double) in mapping"),
+			assertTrue(diagnostic.message().contains("module_state/Count is INTEGER (xs:long) here, but FLOAT (xs:double) in mapping"),
 					diagnostic.message());
 			assertTrue(diagnostic.message().contains("of AIMC urn:aimc:b"), diagnostic.message());
 		} finally {
@@ -188,8 +188,8 @@ class MappingReconciliationServiceTest {
 	@Test
 	void sameInfluxTypesOrOtherMeasurementsDoNotConflict() {
 		Runtime runtime = new Runtime();
-		var doubles = seriesCandidate("urn:aimc:a", "bundle-a", "station_state", "xs:double");
-		var floats = seriesCandidate("urn:aimc:b", "bundle-b", "station_state", "xs:float");
+		var doubles = seriesCandidate("urn:aimc:a", "bundle-a", "module_state", "xs:double");
+		var floats = seriesCandidate("urn:aimc:b", "bundle-b", "module_state", "xs:float");
 		var elsewhere = seriesCandidate("urn:aimc:c", "bundle-c", "dosing", "xs:long");
 		var service = service(runtime, () -> scan(doubles, floats, elsewhere));
 		runtime.startComponent();

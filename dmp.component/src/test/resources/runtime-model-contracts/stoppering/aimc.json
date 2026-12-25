@@ -7,7 +7,7 @@
   }
  ],
  "modelType": "Submodel",
- "id": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesMappingConfiguration",
+ "id": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesMappingConfiguration",
  "semanticId": {
   "type": "ExternalReference",
   "keys": [
@@ -52,7 +52,7 @@
      "displayName": [
       {
        "language": "en",
-       "text": "StationState"
+       "text": "ModuleState"
       }
      ],
      "description": [
@@ -112,7 +112,7 @@
         ]
        },
        "contentType": "text/plain",
-       "value": "ZnVuY3Rpb24gYWltY19tYWluKHNvdXJjZXMpCiAgICBsb2NhbCBxdWV1ZSA9IHNvdXJjZXMuU3RhdGlvblN0YXRlLlByb2Nlc3NRdWV1ZSBvciB7fQogICAgcmV0dXJuIHsKICAgICAgICBMaXZlID0gewogICAgICAgICAgICBQYWNrTUxTdGF0ZSA9IHNvdXJjZXMuU3RhdGlvblN0YXRlLlN0YXRlLAogICAgICAgICAgICBPY2N1cGF0aW9uU3RhdGUgPSAoI3F1ZXVlID09IDApIGFuZCAiW10iIG9yIGpzb24uZW5jb2RlKHF1ZXVlKSwKICAgICAgICB9LAogICAgICAgIE9jY3VwaWVkQnkgPSBxdWV1ZVsxXSBhbmQgKCJ1cm46dXVpZDoiIC4uIHF1ZXVlWzFdKSBvciBuaWwsCiAgICB9CmVuZAo="
+       "value": "ZnVuY3Rpb24gYWltY19tYWluKHNvdXJjZXMpCiAgICBsb2NhbCBxdWV1ZSA9IHNvdXJjZXMuTW9kdWxlU3RhdGUuUHJvY2Vzc1F1ZXVlIG9yIHt9CiAgICByZXR1cm4gewogICAgICAgIExpdmUgPSB7CiAgICAgICAgICAgIFBhY2tNTFN0YXRlID0gc291cmNlcy5Nb2R1bGVTdGF0ZS5TdGF0ZSwKICAgICAgICAgICAgT2NjdXBhdGlvblN0YXRlID0gKCNxdWV1ZSA9PSAwKSBhbmQgIltdIiBvciBqc29uLmVuY29kZShxdWV1ZSksCiAgICAgICAgfSwKICAgICAgICBPY2N1cGllZEJ5ID0gcXVldWVbMV0gYW5kICgidXJuOnV1aWQ6IiAuLiBxdWV1ZVsxXSkgb3IgbmlsLAogICAgfQplbmQK"
       },
       {
        "idShort": "Sources",
@@ -148,7 +148,7 @@
          "displayName": [
           {
            "language": "en",
-           "text": "StationState"
+           "text": "ModuleState"
           }
          ],
          "description": [
@@ -191,7 +191,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -207,7 +207,7 @@
              },
              {
               "type": "SubmodelElementCollection",
-              "value": "StationState"
+              "value": "ModuleState"
              }
             ]
            }
@@ -230,7 +230,7 @@
              }
             ]
            },
-           "value": "StationState",
+           "value": "ModuleState",
            "valueType": "xs:string"
           }
          ]
@@ -314,7 +314,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Variables"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Variables"
              },
              {
               "type": "SubmodelElementCollection",
@@ -322,7 +322,7 @@
              },
              {
               "type": "SubmodelElementCollection",
-              "value": "Station"
+              "value": "Module"
              },
              {
               "type": "SubmodelElementCollection",
@@ -405,7 +405,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Variables"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Variables"
              },
              {
               "type": "SubmodelElementCollection",
@@ -588,7 +588,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -711,7 +711,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -906,7 +906,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1029,7 +1029,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1168,7 +1168,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1286,7 +1286,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1377,7 +1377,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1468,7 +1468,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Variables"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Variables"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1659,7 +1659,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1782,7 +1782,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -1921,7 +1921,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2039,7 +2039,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2130,7 +2130,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2221,7 +2221,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Variables"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Variables"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2412,7 +2412,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2535,7 +2535,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2674,7 +2674,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2792,7 +2792,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2883,7 +2883,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",
@@ -2974,7 +2974,7 @@
             "keys": [
              {
               "type": "Submodel",
-              "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/Skills"
+              "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/Skills"
              },
              {
               "type": "SubmodelElementCollection",

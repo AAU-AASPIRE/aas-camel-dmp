@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 class OxigraphStateStoreIT {
 	private static final String GRAPH = "https://smartproductionlab.aau.dk/state";
 	private static final String LAB = "https://smartproductionlab.aau.dk/semantics/";
-	private static final String STATION = "urn:test:station:" + System.nanoTime();
+	private static final String MODULE = "urn:test:module:" + System.nanoTime();
 
 	@Test
 	void aVariableIsWrittenReplacedAndClearedWithItsProvenance() throws Exception {
@@ -42,13 +42,13 @@ class OxigraphStateStoreIT {
 			context.getComponent(DmpSparqlComponent.SCHEME, DmpSparqlComponent.class)
 					.configure(new StateStoreSettings(URI.create(origin + "/update")));
 			ProducerTemplate template = context.createProducerTemplate();
-			String occupied = DmpSparqlComponent.uri(GRAPH, STATION, LAB + "OccupiedBy", ValueType.REFERENCE, Cardinality.SINGLE, "it");
-			String x = DmpSparqlComponent.uri(GRAPH, STATION, LAB + "AbsoluteX", ValueType.NUMBER, Cardinality.SINGLE, "it");
+			String occupied = DmpSparqlComponent.uri(GRAPH, MODULE, LAB + "OccupiedBy", ValueType.REFERENCE, Cardinality.SINGLE, "it");
+			String x = DmpSparqlComponent.uri(GRAPH, MODULE, LAB + "AbsoluteX", ValueType.NUMBER, Cardinality.SINGLE, "it");
 
 			template.sendBody(occupied, "urn:uuid:aaaa");
 			template.sendBody(x, 240.0);
 			assertEquals(List.of("urn:uuid:aaaa"), values(origin, "OccupiedBy"));
-			assertTrue(ask(origin, "ASK { GRAPH <" + GRAPH + "> { <" + STATION + "> <" + LAB + "AbsoluteX> ?x FILTER(?x = 240) } }"),
+			assertTrue(ask(origin, "ASK { GRAPH <" + GRAPH + "> { <" + MODULE + "> <" + LAB + "AbsoluteX> ?x FILTER(?x = 240) } }"),
 					"a number is a number to a query");
 
 			template.sendBody(occupied, "urn:uuid:bbbb");
@@ -57,13 +57,13 @@ class OxigraphStateStoreIT {
 			template.sendBody(occupied, null);
 			assertEquals(List.of(), values(origin, "OccupiedBy"), "no value clears it");
 			assertTrue(ask(origin, "ASK { GRAPH <" + GRAPH + "/provenance> { ?record <https://smartproductionlab.aau.dk/dmp/state#subject> <"
-					+ STATION + "> ; <https://smartproductionlab.aau.dk/dmp/state#property> <" + LAB + "OccupiedBy> } }"),
+					+ MODULE + "> ; <https://smartproductionlab.aau.dk/dmp/state#property> <" + LAB + "OccupiedBy> } }"),
 					"the provenance of the clear is kept");
 		}
 	}
 
 	private static List<String> values(String origin, String property) throws Exception {
-		String body = query(origin, "SELECT ?v WHERE { GRAPH <" + GRAPH + "> { <" + STATION + "> <" + LAB + property + "> ?v } }",
+		String body = query(origin, "SELECT ?v WHERE { GRAPH <" + GRAPH + "> { <" + MODULE + "> <" + LAB + property + "> ?v } }",
 				"text/csv");
 		return body.lines().skip(1).filter(line -> !line.isBlank()).map(String::strip).toList();
 	}

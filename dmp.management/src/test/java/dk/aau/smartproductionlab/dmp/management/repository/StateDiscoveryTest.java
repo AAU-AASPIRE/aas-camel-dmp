@@ -27,12 +27,12 @@ import org.junit.jupiter.api.Test;
 /**
  * A Sink on a StateVariable (plan D36: the state store is one more sink), compiled through discovery from the
  * Variables aas-model generates ({@code state/*.json}), whose Knowledge declares the state variables: the IMA
- * dispensing station's {@code OccupiedBy}, about its own AAS, and the filling module's {@code TransferPointX}, about
+ * dispensing module's {@code OccupiedBy}, about its own AAS, and the filling module's {@code TransferPointX}, about
  * its transfer point.
  */
 class StateDiscoveryTest {
-	private static final String STATION = "https://smartproductionlab.aau.dk/aas/DispensingStationAAS";
-	private static final String STATION_VARIABLES = STATION + "/submodels/Variables";
+	private static final String DISPENSING = "https://smartproductionlab.aau.dk/aas/DispensingModuleAAS";
+	private static final String DISPENSING_VARIABLES = DISPENSING + "/submodels/Variables";
 	private static final String MODULE = "https://smartproductionlab.aau.dk/aas/FillingModuleAAS";
 	private static final String MODULE_VARIABLES = MODULE + "/submodels/Variables";
 	private static final String LAB = "https://smartproductionlab.aau.dk/semantics/";
@@ -41,15 +41,15 @@ class StateDiscoveryTest {
 	private static final StateStoreSettings STORE = new StateStoreSettings(URI.create("http://state-store:7878/update"));
 
 	@Test
-	void aStationsOccupiedByIsWrittenAsAReferenceAboutItsOwnAas() throws Exception {
-		try (var repository = new FakeAasRepository().put(resource("station-variables")).put(data())
-				.put(aimc(refProperty(DATA_ID, "Value"), variable(STATION_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
+	void aModulesOccupiedByIsWrittenAsAReferenceAboutItsOwnAas() throws Exception {
+		try (var repository = new FakeAasRepository().put(resource("dispensing-variables")).put(data())
+				.put(aimc(refProperty(DATA_ID, "Value"), variable(DISPENSING_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
 			DesiredBundle bundle = only(discovery(repository, STORE).scan());
 			assertTrue(bundle.valid(), issues(bundle));
 			Sink sink = stateSink(bundle);
 			var target = (StateEndpoint) sink.endpoint();
 			assertEquals("OccupiedBy", sink.sinkId());
-			assertEquals(STATION, target.subject(), "an AAS is its id");
+			assertEquals(DISPENSING, target.subject(), "an AAS is its id");
 			assertEquals(LAB + "OccupiedBy", target.property(), "the property is the variable's meaning");
 			assertEquals(ValueType.REFERENCE, target.valueType());
 			assertEquals(Cardinality.SINGLE, target.cardinality());
@@ -57,8 +57,8 @@ class StateDiscoveryTest {
 			assertTrue(target.acceptsAbsentValue(), "an evaluation without a value clears the variable");
 			assertTrue(target.uri(null).startsWith("dmp-sparql:state?"));
 			var dependencies = bundle.desired().dependencies();
-			assertTrue(dependencies.contains(new MappingPlanCompiler.Dependency("series", STATION_VARIABLES, "Knowledge.OccupiedBy")), dependencies.toString());
-			assertTrue(dependencies.contains(new MappingPlanCompiler.Dependency("series", STATION_VARIABLES, "Knowledge")),
+			assertTrue(dependencies.contains(new MappingPlanCompiler.Dependency("series", DISPENSING_VARIABLES, "Knowledge.OccupiedBy")), dependencies.toString());
+			assertTrue(dependencies.contains(new MappingPlanCompiler.Dependency("series", DISPENSING_VARIABLES, "Knowledge")),
 					"the Knowledge and its Target: " + dependencies);
 		}
 	}
@@ -96,10 +96,10 @@ class StateDiscoveryTest {
 	@Test
 	void theKnowledgeAndItsTargetAreFoundBySemanticIdNotByName() throws Exception {
 		// The Knowledge and its Target under other idShorts: both are found by semanticId, not by name.
-		String elsewhere = resource("station-variables")
+		String elsewhere = resource("dispensing-variables")
 				.replace("\"idShort\": \"Target\"", "\"idShort\": \"Store\"")
 				.replace("\"idShort\": \"Knowledge\"", "\"idShort\": \"Facts\"");
-		String nested = "{\"type\":\"ModelReference\",\"keys\":[" + key("Submodel", STATION_VARIABLES) + ","
+		String nested = "{\"type\":\"ModelReference\",\"keys\":[" + key("Submodel", DISPENSING_VARIABLES) + ","
 				+ key("SubmodelElementCollection", "Facts") + "," + key("SubmodelElementCollection", "OccupiedBy") + "]}";
 		try (var repository = new FakeAasRepository().put(elsewhere).put(data())
 				.put(aimc(refProperty(DATA_ID, "Value"), nested, "OccupiedBy"))) {
@@ -122,8 +122,8 @@ class StateDiscoveryTest {
 
 	@Test
 	void withoutAConfiguredStateStoreTheMappingIsBlocked() throws Exception {
-		try (var repository = new FakeAasRepository().put(resource("station-variables")).put(data())
-				.put(aimc(refProperty(DATA_ID, "Value"), variable(STATION_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
+		try (var repository = new FakeAasRepository().put(resource("dispensing-variables")).put(data())
+				.put(aimc(refProperty(DATA_ID, "Value"), variable(DISPENSING_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
 			DesiredBundle bundle = only(discovery(repository, null).scan());
 			assertFalse(bundle.valid());
 			assertTrue(issues(bundle).contains(StateStoreSettings.UPDATE_URL), issues(bundle));
@@ -132,8 +132,8 @@ class StateDiscoveryTest {
 
 	@Test
 	void aDeclarationNamingAnotherStoreIsBlocked() throws Exception {
-		try (var repository = new FakeAasRepository().put(resource("station-variables")).put(data())
-				.put(aimc(refProperty(DATA_ID, "Value"), variable(STATION_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
+		try (var repository = new FakeAasRepository().put(resource("dispensing-variables")).put(data())
+				.put(aimc(refProperty(DATA_ID, "Value"), variable(DISPENSING_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
 			var elsewhere = new StateStoreSettings(URI.create("http://other-store:7878/update"));
 			DesiredBundle bundle = only(discovery(repository, elsewhere).scan());
 			assertFalse(bundle.valid());
@@ -143,8 +143,8 @@ class StateDiscoveryTest {
 
 	@Test
 	void aStateVariableIsNeverASource() throws Exception {
-		try (var repository = new FakeAasRepository().put(resource("station-variables")).put(data())
-				.put(aimc(variable(STATION_VARIABLES, "OccupiedBy"), refProperty(DATA_ID, "Value"), "Value"))) {
+		try (var repository = new FakeAasRepository().put(resource("dispensing-variables")).put(data())
+				.put(aimc(variable(DISPENSING_VARIABLES, "OccupiedBy"), refProperty(DATA_ID, "Value"), "Value"))) {
 			DesiredBundle bundle = only(discovery(repository, STORE).scan());
 			assertFalse(bundle.valid());
 			assertTrue(issues(bundle).contains("a StateVariable is a sink"), issues(bundle));
@@ -153,10 +153,10 @@ class StateDiscoveryTest {
 
 	@Test
 	void aVariableWithoutItsValueTypeCannotBeWritten() throws Exception {
-		String untyped = resource("station-variables").replace("\"idShort\": \"ValueType\"", "\"idShort\": \"Untyped\"")
+		String untyped = resource("dispensing-variables").replace("\"idShort\": \"ValueType\"", "\"idShort\": \"Untyped\"")
 				.replace("https://smartproductionlab.aau.dk/state/StateVariable/ValueType/1/0", "urn:not-a-value-type");
 		try (var repository = new FakeAasRepository().put(untyped).put(data())
-				.put(aimc(refProperty(DATA_ID, "Value"), variable(STATION_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
+				.put(aimc(refProperty(DATA_ID, "Value"), variable(DISPENSING_VARIABLES, "OccupiedBy"), "OccupiedBy"))) {
 			DesiredBundle bundle = only(discovery(repository, STORE).scan());
 			assertFalse(bundle.valid());
 			assertTrue(issues(bundle).contains("ValueType"), issues(bundle));

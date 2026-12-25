@@ -7,7 +7,7 @@
   }
  ],
  "modelType": "Submodel",
- "id": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription",
+ "id": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription",
  "semanticId": {
   "type": "ExternalReference",
   "keys": [
@@ -75,7 +75,7 @@
        }
       ]
      },
-     "value": "Stoppering station",
+     "value": "Stoppering module",
      "valueType": "xs:string"
     },
     {
@@ -191,7 +191,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/StopperingStationAAS/submodels/AssetInterfacesDescription"
+            "value": "https://smartproductionlab.aau.dk/aas/StopperingModuleAAS/submodels/AssetInterfacesDescription"
            },
            {
             "type": "SubmodelElementCollection",
@@ -329,7 +329,7 @@
        },
        "value": [
         {
-         "idShort": "StationState",
+         "idShort": "ModuleState",
          "description": [
           {
            "language": "en",
@@ -474,7 +474,7 @@
              ]
             }
            ],
-           "value": "StationState",
+           "value": "ModuleState",
            "valueType": "xs:string"
           },
           {
@@ -516,7 +516,7 @@
              }
             ]
            },
-           "value": "Station response state",
+           "value": "Module response state",
            "valueType": "xs:string"
           },
           {
@@ -2026,7 +2026,7 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Optional FOND outcome discriminator. For actions whose PDDL effects are encoded as a oneOf, the responding station selects which branch occurred by setting Outcome to the 0-based index of the chosen child (in declaration order). Omitting the field — or setting Outcome=0 — is equivalent to selecting the first/only branch and is the correct contract for non-FOND actions."
+                 "text": "Optional FOND outcome discriminator. For actions whose PDDL effects are encoded as a oneOf, the responding module selects which branch occurred by setting Outcome to the 0-based index of the chosen child (in declaration order). Omitting the field — or setting Outcome=0 — is equivalent to selecting the first/only branch and is the correct contract for non-FOND actions."
                 }
                ],
                "modelType": "SubmodelElementCollection",
@@ -2882,7 +2882,7 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Optional FOND outcome discriminator. For actions whose PDDL effects are encoded as a oneOf, the responding station selects which branch occurred by setting Outcome to the 0-based index of the chosen child (in declaration order). Omitting the field — or setting Outcome=0 — is equivalent to selecting the first/only branch and is the correct contract for non-FOND actions."
+                 "text": "Optional FOND outcome discriminator. For actions whose PDDL effects are encoded as a oneOf, the responding module selects which branch occurred by setting Outcome to the 0-based index of the chosen child (in declaration order). Omitting the field — or setting Outcome=0 — is equivalent to selecting the first/only branch and is the correct contract for non-FOND actions."
                 }
                ],
                "modelType": "SubmodelElementCollection",
@@ -3738,7 +3738,7 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Optional FOND outcome discriminator. For actions whose PDDL effects are encoded as a oneOf, the responding station selects which branch occurred by setting Outcome to the 0-based index of the chosen child (in declaration order). Omitting the field — or setting Outcome=0 — is equivalent to selecting the first/only branch and is the correct contract for non-FOND actions."
+                 "text": "Optional FOND outcome discriminator. For actions whose PDDL effects are encoded as a oneOf, the responding module selects which branch occurred by setting Outcome to the 0-based index of the chosen child (in declaration order). Omitting the field — or setting Outcome=0 — is equivalent to selecting the first/only branch and is the correct contract for non-FOND actions."
                 }
                ],
                "modelType": "SubmodelElementCollection",

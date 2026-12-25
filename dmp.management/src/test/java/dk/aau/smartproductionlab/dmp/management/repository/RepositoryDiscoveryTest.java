@@ -32,7 +32,7 @@ class RepositoryDiscoveryTest {
 			repository.put(submodel("urn:unrelated", "urn:semantic:nameplate", "[]"));
 			String aimcId = JsonParser.parseString(resource(fixture.get("aimc").getAsString())).getAsJsonObject().get("id").getAsString();
 			JsonObject expected = JsonParser.parseString(resource("stoppering/expected.json")).getAsJsonObject();
-			// The station's history and skill logs name the workspace's InfluxDB; who it serves, its state store.
+			// The module's history and skill logs name the workspace's InfluxDB; who it serves, its state store.
 			JsonObject context = expected.getAsJsonObject("compilerContext");
 			var discovery = new RepositoryDiscovery(repository.client(), new ConnectorConfigurationFactory.RuntimeSettings(repository.uri(),
 					new dk.aau.smartproductionlab.dmp.influxdb2.InfluxSettings(java.net.URI.create(context.get("influx_url").getAsString()),
@@ -45,7 +45,7 @@ class RepositoryDiscoveryTest {
 			assertTrue(scan.failures().isEmpty(), scan.failures().toString());
 			assertEquals(expected.getAsJsonArray("authoredMappings").size(), scan.mappings().size());
 			assertTrue(scan.mappings().values().stream().allMatch(candidate -> candidate.desired().valid()),
-					"the station's mappings compile");
+					"the module's mappings compile");
 			String aidId = JsonParser.parseString(resource(fixture.get("aid").getAsString())).getAsJsonObject().get("id").getAsString();
 			assertFalse(scan.reverseDependencies().get(aidId).isEmpty());
 			assertFalse(scan.reverseDependencies().get(aimcId).isEmpty());

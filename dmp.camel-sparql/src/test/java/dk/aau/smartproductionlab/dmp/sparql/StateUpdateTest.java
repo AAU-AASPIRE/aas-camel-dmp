@@ -16,22 +16,22 @@ import org.junit.jupiter.api.Test;
 
 class StateUpdateTest {
 	private static final String GRAPH = "https://smartproductionlab.aau.dk/state";
-	private static final String STATION = "https://smartproductionlab.aau.dk/aas/dispensingStation";
+	private static final String MODULE = "https://smartproductionlab.aau.dk/aas/dispensingModule";
 	private static final String LAB = "https://smartproductionlab.aau.dk/semantics/";
 	private static final Instant NOW = Instant.parse("2026-11-24T12:00:00Z");
 
 	private static StateUpdate occupiedBy() {
-		return new StateUpdate(GRAPH, STATION, LAB + "OccupiedBy", ValueType.REFERENCE, Cardinality.SINGLE, "aimc:StationState");
+		return new StateUpdate(GRAPH, MODULE, LAB + "OccupiedBy", ValueType.REFERENCE, Cardinality.SINGLE, "aimc:ModuleState");
 	}
 
 	@Test
 	void aValueReplacesTheOldOneAndItsProvenanceInOneRequest() {
 		String sparql = occupiedBy().sparql(List.of("urn:uuid:7f3a9c2e"), "session-1", NOW);
-		assertTrue(sparql.startsWith("DELETE WHERE { GRAPH <" + GRAPH + "> { <" + STATION + "> <" + LAB + "OccupiedBy> ?value } };"), sparql);
-		assertTrue(sparql.contains("GRAPH <" + GRAPH + "> { <" + STATION + "> <" + LAB + "OccupiedBy> <urn:uuid:7f3a9c2e> }"), sparql);
+		assertTrue(sparql.startsWith("DELETE WHERE { GRAPH <" + GRAPH + "> { <" + MODULE + "> <" + LAB + "OccupiedBy> ?value } };"), sparql);
+		assertTrue(sparql.contains("GRAPH <" + GRAPH + "> { <" + MODULE + "> <" + LAB + "OccupiedBy> <urn:uuid:7f3a9c2e> }"), sparql);
 		assertTrue(sparql.contains("GRAPH <" + GRAPH + "/provenance> { <" + occupiedBy().record() + ">"), sparql);
 		assertTrue(sparql.contains("\"session-1\"") && sparql.contains("\"2026-11-24T12:00:00Z\"^^<"), sparql);
-		assertTrue(sparql.contains("\"aimc:StationState\""), "the mapping is the source: " + sparql);
+		assertTrue(sparql.contains("\"aimc:ModuleState\""), "the mapping is the source: " + sparql);
 	}
 
 	@Test
@@ -40,7 +40,7 @@ class StateUpdateTest {
 		assertEquals(List.of(), update.values(null));
 		String sparql = update.sparql(List.of(), "session-1", NOW);
 		assertTrue(sparql.contains("?value } };"), sparql);
-		assertFalse(sparql.contains("<" + STATION + "> <" + LAB + "OccupiedBy> <"), "nothing inserted: " + sparql);
+		assertFalse(sparql.contains("<" + MODULE + "> <" + LAB + "OccupiedBy> <"), "nothing inserted: " + sparql);
 		assertTrue(sparql.contains("/provenance> { <urn:dmp:state:"), sparql);
 	}
 
@@ -48,7 +48,7 @@ class StateUpdateTest {
 	void theRecordIsTheSameForEveryWriteOfOneVariable() {
 		assertEquals(occupiedBy().record(), occupiedBy().record());
 		assertTrue(occupiedBy().record().matches("urn:dmp:state:[0-9a-f]{64}"));
-		var other = new StateUpdate(GRAPH, STATION, LAB + "HeldBy", ValueType.REFERENCE, Cardinality.SINGLE, "m");
+		var other = new StateUpdate(GRAPH, MODULE, LAB + "HeldBy", ValueType.REFERENCE, Cardinality.SINGLE, "m");
 		assertFalse(other.record().equals(occupiedBy().record()));
 	}
 
@@ -70,7 +70,7 @@ class StateUpdateTest {
 	void aSingleVariableTakesOneValueAndASetAList() {
 		assertEquals(List.of(1.0), occupiedBy().values(1.0));
 		assertThrows(IllegalArgumentException.class, () -> occupiedBy().values(List.of("urn:a")));
-		var set = new StateUpdate(GRAPH, STATION, LAB + "Holds", ValueType.REFERENCE, Cardinality.SET, "m");
+		var set = new StateUpdate(GRAPH, MODULE, LAB + "Holds", ValueType.REFERENCE, Cardinality.SET, "m");
 		assertEquals(List.of("urn:a", "urn:b"), set.values(List.of("urn:a", "urn:b")));
 		assertThrows(IllegalArgumentException.class, () -> set.values("urn:a"));
 		String sparql = set.sparql(set.values(List.of("urn:a", "urn:b")), "s", NOW);

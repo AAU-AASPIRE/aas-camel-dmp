@@ -59,12 +59,12 @@ class DmpMqttComponentTest {
 		int threadsBefore = ManagementFactory.getThreadMXBean().getThreadCount();
 		context.addRoutes(new RouteBuilder() {
 			@Override public void configure() {
-				for (int i = 0; i < mappings; i++) from(source("source-" + i, "station/" + i + "/state")).routeId("m" + i).to("mock:station" + i);
+				for (int i = 0; i < mappings; i++) from(source("source-" + i, "module/" + i + "/state")).routeId("m" + i).to("mock:module" + i);
 				// two mappings reading one topic, also through one and the same endpoint
 				from(source("left", "shared/state")).to("mock:left");
 				from(source("right", "shared/state")).to("mock:right");
 				from(source("left", "shared/state")).to("mock:again");
-				from("direct:write").to(sink("sink", "station/command"));
+				from("direct:write").to(sink("sink", "module/command"));
 			}
 		});
 		context.start();
@@ -73,11 +73,11 @@ class DmpMqttComponentTest {
 		assertTrue(threads < 30, mappings + " MQTT sources started " + threads + " threads");
 		assertEquals(1, context.getComponent(DmpMqttComponent.SCHEME, DmpMqttComponent.class).sessionCount());
 
-		MockEndpoint station = context.getEndpoint("mock:station42", MockEndpoint.class);
-		station.expectedBodiesReceived("RUNNING");
-		broker.publish("station/42/state", "RUNNING");
-		station.assertIsSatisfied(5000);
-		assertEquals("station/42/state", station.getExchanges().get(0).getMessage().getHeader("CamelMqttTopic"));
+		MockEndpoint module = context.getEndpoint("mock:module42", MockEndpoint.class);
+		module.expectedBodiesReceived("RUNNING");
+		broker.publish("module/42/state", "RUNNING");
+		module.assertIsSatisfied(5000);
+		assertEquals("module/42/state", module.getExchanges().get(0).getMessage().getHeader("CamelMqttTopic"));
 
 		for (String each : new String[] { "mock:left", "mock:right", "mock:again" })
 			context.getEndpoint(each, MockEndpoint.class).expectedMessageCount(1);
@@ -85,7 +85,7 @@ class DmpMqttComponentTest {
 		MockEndpoint.assertIsSatisfied(context, 5, TimeUnit.SECONDS);
 
 		context.createProducerTemplate().sendBody("direct:write", "{\"go\":true}");
-		assertTrue(broker.published.contains("station/command"), "a sink's publish returns once the broker acknowledged it");
+		assertTrue(broker.published.contains("module/command"), "a sink's publish returns once the broker acknowledged it");
 	}
 
 	@Test
@@ -122,7 +122,7 @@ class DmpMqttComponentTest {
 		broker.onPublish(publication -> published.complete(new String(publication.payload(), java.nio.charset.StandardCharsets.UTF_8)));
 		context.addRoutes(new RouteBuilder() {
 			@Override public void configure() {
-				from("direct:write").to(sink("sink", "station/setpoint"));
+				from("direct:write").to(sink("sink", "module/setpoint"));
 			}
 		});
 		context.start();

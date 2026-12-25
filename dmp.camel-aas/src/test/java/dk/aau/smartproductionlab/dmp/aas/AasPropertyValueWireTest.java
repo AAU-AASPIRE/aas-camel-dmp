@@ -86,7 +86,7 @@ class AasPropertyValueWireTest {
 			context.addComponent("aas", new AASComponent());
 			context.start();
 			dk.aau.smartproductionlab.dmp.aas.http.AasHttp.of(context).authorize("Bearer secret");
-			String uri = "aas:http://127.0.0.1:" + server.getAddress().getPort() + "/submodels/sm?propertyPath=Station.Items[0]";
+			String uri = "aas:http://127.0.0.1:" + server.getAddress().getPort() + "/submodels/sm?propertyPath=Module.Items[0]";
 			context.getEndpoint(uri, AASEndpoint.class).setPropertyValue(5L);
 			var consumer = new AASPollingConsumer(context.getEndpoint(uri, AASEndpoint.class));
 			consumer.start();
@@ -95,7 +95,7 @@ class AasPropertyValueWireTest {
 		} finally {
 			server.stop(0);
 		}
-		assertEquals(List.of("PATCH /submodels/sm/submodel-elements/Station.Items%5B0%5D/$value Bearer secret",
-				"GET /submodels/sm/submodel-elements/Station.Items%5B0%5D Bearer secret"), seen);
+		assertEquals(List.of("PATCH /submodels/sm/submodel-elements/Module.Items%5B0%5D/$value Bearer secret",
+				"GET /submodels/sm/submodel-elements/Module.Items%5B0%5D Bearer secret"), seen);
 	}
 }

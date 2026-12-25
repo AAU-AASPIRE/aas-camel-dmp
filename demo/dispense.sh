@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# One fill through the station's AAS: Occupy, Dispensing <volume ml> (default 5), Release.
-# Each call goes to BaSyx, which delegates it to the DMP, which calls the station's OPC UA Method.
+# One fill through the module's AAS: Occupy, Dispensing <volume ml> (default 5), Release.
+# Each call goes to BaSyx, which delegates it to the DMP, which calls the module's OPC UA Method.
 set -euo pipefail
 
 VOLUME="${1:-5}"
 AAS="${AAS:-http://localhost:8081}"
-CCI="https://smartproductionlab.aau.dk/aas/DispensingStationAAS/submodels/ControlComponentInstance"
+CCI="https://smartproductionlab.aau.dk/aas/DispensingModuleAAS/submodels/ControlComponentInstance"
 SKILLS="$AAS/submodels/$(printf '%s' "$CCI" | base64 | tr -d '\n=' | tr '+/' '-_')/submodel-elements/Skills"
 UUID="$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen)"
 UUID_ARG='{"value":{"modelType":"Property","idShort":"Uuid","valueType":"xs:string","value":"'"$UUID"'"}}'

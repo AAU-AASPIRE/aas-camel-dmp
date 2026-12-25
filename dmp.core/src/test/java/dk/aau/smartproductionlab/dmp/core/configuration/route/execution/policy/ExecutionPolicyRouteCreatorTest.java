@@ -91,7 +91,7 @@ class ExecutionPolicyRouteCreatorTest extends CamelTestSupport {
 				Source cached = source("cached", "Cached", "async", "direct:inCached").withEvaluation(Evaluation.CACHED);
 				for (Source source : Arrays.asList(
 						// single-async route
-						source("stateA", "StationState", "async", "direct:inA"),
+						source("stateA", "ModuleState", "async", "direct:inA"),
 						nullable,
 						// two-async route (gate on the full set)
 						source("stateB", "State", "async", "direct:inB"),
@@ -260,7 +260,7 @@ class ExecutionPolicyRouteCreatorTest extends CamelTestSupport {
 			out.assertIsSatisfied(5000);
 			evaluation = Math.min(evaluation, allocatedByAllThreads(threads) - before);
 		}
-		assertEquals(payload, sourcesOf(out.getExchanges().get(0).getMessage().getBody()).get("StationState"));
+		assertEquals(payload, sourcesOf(out.getExchanges().get(0).getMessage().getBody()).get("ModuleState"));
 		assertTrue(evaluation < 2 * copy, "one evaluation allocated " + evaluation + " bytes, one copy of its source "
 				+ copy + ": the value is copied once, when the cache accepts it");
 	}
@@ -289,7 +289,7 @@ class ExecutionPolicyRouteCreatorTest extends CamelTestSupport {
 			var events = jdk.jfr.consumer.RecordingFile.readAllEvents(file);
 			var evaluation = events.stream().filter(event -> event.getEventType().getName().endsWith(".Evaluation")).findFirst().orElseThrow();
 			assertEquals("onAny", evaluation.getString("mapping"));
-			assertEquals("StationState", evaluation.getString("triggers"));
+			assertEquals("ModuleState", evaluation.getString("triggers"));
 			assertTrue(evaluation.getBoolean("succeeded"));
 			var write = events.stream().filter(event -> event.getEventType().getName().endsWith(".SinkWrite")).findFirst().orElseThrow();
 			assertEquals("outAny", write.getString("sink"));
@@ -311,7 +311,7 @@ class ExecutionPolicyRouteCreatorTest extends CamelTestSupport {
 
 		Object body = out.getExchanges().get(1).getMessage().getBody();
 		assertInstanceOf(Map.class, body);
-		assertEquals("TWO", sourcesOf(body).get("StationState"));
+		assertEquals("TWO", sourcesOf(body).get("ModuleState"));
 	}
 
 	@Test

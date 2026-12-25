@@ -41,7 +41,7 @@ class AidDataSchemaTermsTest {
 	@Test
 	void requiredListsOfActionInputAndOutputAreEnforced() throws Exception {
 		// Before, required was an AID template qualifier the compiler skipped: nothing was required.
-		OperationRoute dispensing = bridge(compile("station-dispensingStation"), "Dispensing");
+		OperationRoute dispensing = bridge(compile("module-dispensingModule"), "Dispensing");
 		assertEquals(List.of("Uuid", "Volume"), dispensing.command().parameterRequired());
 		assertTrue(dispensing.command().responseRequired().containsAll(List.of("Uuid", "State")),
 				String.valueOf(dispensing.command().responseRequired()));
@@ -126,7 +126,7 @@ class AidDataSchemaTermsTest {
 			var plan = new MappingPlanCompiler(new AasReferenceResolver(repository.client())).compile(WireProjection.aimc(
 					dk.aau.smartproductionlab.dmp.aas.model.Aas.read(aimc, org.eclipse.digitaltwin.aas4j.v3.model.Submodel.class)));
 			assertEquals(AasRepositoryClient.Status.FOUND, plan.status(), String.valueOf(plan));
-			// The station's history and skill logs name the workspace's InfluxDB.
+			// The module's history and skill logs name the workspace's InfluxDB.
 			var influx = context.has("influx_url") ? new dk.aau.smartproductionlab.dmp.influxdb2.InfluxSettings(
 					URI.create(context.get("influx_url").getAsString()), context.get("influx_org").getAsString(), "fixture-token") : null;
 			// Who it serves goes to the workspace's state store.

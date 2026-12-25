@@ -1,14 +1,14 @@
-"""OPC UA native interface of a PackML station (asyncua).
+"""OPC UA native interface of a PackML module (asyncua).
 
 Runs an ``asyncua.Server`` on its own asyncio loop in a daemon thread and
 builds the address space that aas-model's ``OperationalOpcuaInterfaces``
 describes:
 
-- the ``Station`` Object (``ns=2;s=Station``) with the read-only variables
-  ``Station.State`` (String, the PackML state) and ``Station.ProcessQueue``
-  (String[], the occupation queue), plus any station variables (e.g.
-  ``Station.Weight``);
-- one Method per skill, ``ns=2;s=Station.<Skill>``, owned by ``Station``
+- the ``Module`` Object (``ns=2;s=Module``) with the read-only variables
+  ``Module.State`` (String, the PackML state) and ``Module.ProcessQueue``
+  (String[], the occupation queue), plus any module variables (e.g.
+  ``Module.Weight``);
+- one Method per skill, ``ns=2;s=Module.<Skill>``, owned by ``Module``
   (OPC 10101 §7.1.3). Its InputArguments are the members of the command
   schema by name (``Uuid``, and e.g. ``Volume``); its OutputArguments are
   the commandResponse members ``Uuid``, ``State``, ``Outcome`` and
@@ -44,7 +44,7 @@ logger = logging.getLogger("packml_runtime.opcua")
 EXPECTED_NAMESPACE_INDEX = 2
 
 #: The Object owning the PackML Methods and variables.
-STATION = "Station"
+MODULE = "Module"
 
 #: InputArguments of a plain command (command.schema.json).
 COMMAND_ARGUMENTS = (("Uuid", ua.VariantType.String),)
@@ -58,7 +58,7 @@ REPLY_ARGUMENTS = (
 )
 
 #: How long a Method waits for the skill's terminal reply — below the DMP's
-#: 30 s call timeout, so the caller gets the station's FAILURE, not a timeout.
+#: 30 s call timeout, so the caller gets the module's FAILURE, not a timeout.
 SKILL_REPLY_TIMEOUT_S = 25.0
 
 Arguments = Sequence[Tuple[str, ua.VariantType]]
@@ -107,13 +107,13 @@ def _answer_calls_concurrently() -> None:
     UaProcessor._process_message = _process_message
 
 
-class StationOpcuaServer:
-    """asyncua server exposing a station's skills and variables.
+class ModuleOpcuaServer:
+    """asyncua server exposing a module's skills and variables.
 
     ``skills`` maps each skill to its InputArguments; invocations are
     delegated to ``skill_handler(skill, arguments) -> reply`` with the
     arguments by name. A skill in ``invoke_only`` has no OutputArguments:
-    its Method answers nothing, whatever the handler returns. ``variables`` maps each station variable to its
+    its Method answers nothing, whatever the handler returns. ``variables`` maps each module variable to its
     initial value and type. The server is also the PackML machine's state
     sink: ``publish`` writes ``State`` and ``ProcessQueue``.
     """
@@ -124,7 +124,7 @@ class StationOpcuaServer:
         skills: Mapping[str, Arguments],
         skill_handler: Callable[[str, Dict], Dict],
         variables: Optional[Mapping[str, Tuple[object, ua.VariantType]]] = None,
-        namespace_uri: str = "https://aausmartproductionlab.github.io/AP2030-UNS/Station",
+        namespace_uri: str = "https://aausmartproductionlab.github.io/AP2030-UNS/Module",
         invoke_only: Sequence[str] = (),
     ):
         self.endpoint = endpoint
@@ -222,12 +222,12 @@ class StationOpcuaServer:
 
     async def _build_address_space(self, server: Server) -> None:
         idx = self.namespace_index
-        station = await server.nodes.objects.add_object(self._node_id(STATION), f"{idx}:{STATION}")
+        module = await server.nodes.objects.add_object(self._node_id(MODULE), f"{idx}:{MODULE}")
 
         for name, value in self._values.items():
             variant = ua.Variant(value, self._types[name])
-            node = await station.add_variable(
-                self._node_id(f"{STATION}.{name}"), f"{idx}:{name}", variant)
+            node = await module.add_variable(
+                self._node_id(f"{MODULE}.{name}"), f"{idx}:{name}", variant)
             if variant.is_array:
                 # asyncua leaves a 1-D array's ValueRank unset
                 await node.write_value_rank(ua.ValueRank.OneDimension)
@@ -236,8 +236,8 @@ class StationOpcuaServer:
 
         for skill, inputs in self.skills.items():
             outputs = () if skill in self.invoke_only else REPLY_ARGUMENTS
-            await station.add_method(
-                self._node_id(f"{STATION}.{skill}"), f"{idx}:{skill}",
+            await module.add_method(
+                self._node_id(f"{MODULE}.{skill}"), f"{idx}:{skill}",
                 self._method(skill, inputs),
                 [_argument(name, variant_type) for name, variant_type in inputs],
                 [_argument(name, variant_type) for name, variant_type in outputs])
@@ -281,7 +281,7 @@ class StationOpcuaServer:
     # ── variables ─────────────────────────────────────────────────────────
 
     def write(self, name: str, value) -> None:
-        """Thread-safe write of a station variable."""
+        """Thread-safe write of a module variable."""
         self._values[name] = value
         loop, node = self._loop, self._nodes.get(name)
         if loop is None or node is None or not self._ready.is_set():
@@ -307,7 +307,7 @@ def _argument(name: str, variant_type: ua.VariantType) -> ua.Argument:
 
 def packml_skill_handler(machine, processes: Mapping[str, Callable[[Dict], Tuple]],
                          timeout: float = SKILL_REPLY_TIMEOUT_S):
-    """The OPC UA skill logic of a PackML station with a ``state_sink``:
+    """The OPC UA skill logic of a PackML module with a ``state_sink``:
     Halt, Occupy and Release on the machine, and each process skill of
     ``processes``, which maps the Method arguments to ``(process_function,
     *args)`` for ``machine.execute_command``. Each returns the terminal

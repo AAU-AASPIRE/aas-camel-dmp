@@ -15,11 +15,11 @@ import threading
 # command's Correlation Data is recorded under its reply topic and Uuid; the
 # TERMINAL reply (SUCCESS/FAILURE) echoes it. The requester takes the first
 # correlated reply as the result, so progress acks (State RUNNING) are
-# published without correlation. The reply payload stays the station's
+# published without correlation. The reply payload stays the module's
 # declared contract.
 # ---------------------------------------------------------------------------
 
-_correlation_key = "Uuid"  # the station reply contract's correlation field
+_correlation_key = "Uuid"  # the module reply contract's correlation field
 _correlation_capacity = 64
 _pending_correlations: dict = {}
 _correlation_lock = threading.Lock()
